@@ -1,4 +1,4 @@
-import { Plus, Star } from "lucide-react"
+import { Copy, Star } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import type { EmojiEntry } from "@/features/sign-builder/data"
@@ -38,9 +38,9 @@ export function EmojiCard({
       <Button
         type="button"
         variant="ghost"
-        title={`Copy ${emoji.name}`}
-        aria-label={`Copy ${emoji.name}`}
-        onClick={() => onCopyEmoji(emoji.emoji)}
+        title={`Insert ${emoji.name} into sign text`}
+        aria-label={`Insert ${emoji.name} into sign text`}
+        onClick={() => onInsertEmoji(emoji.emoji)}
         className="h-auto w-full flex-col gap-2 px-1 pt-6 pb-1 whitespace-normal"
       >
         <span className="openmoji-preview text-4xl leading-none">
@@ -54,11 +54,11 @@ export function EmojiCard({
         type="button"
         variant="outline"
         size="icon-xs"
-        title={`Insert ${emoji.name} into sign text`}
-        aria-label={`Insert ${emoji.name} into sign text`}
-        onClick={() => onInsertEmoji(emoji.emoji)}
+        title={`Copy ${emoji.name} with the selected sign color`}
+        aria-label={`Copy ${emoji.name} with the selected sign color`}
+        onClick={() => onCopyEmoji(emoji.emoji)}
       >
-        <Plus aria-hidden="true" />
+        <Copy aria-hidden="true" />
       </Button>
     </article>
   )

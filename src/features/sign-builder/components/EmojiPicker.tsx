@@ -11,19 +11,26 @@ import { EmojiCard } from "@/features/sign-builder/components/EmojiCard"
 
 type EmojiPickerProps = {
   onInsertEmoji: (emoji: string) => void
+  selectedColor: string
+  onSelectedColorChange: (color: string) => void
 }
 
-export function EmojiPicker({ onInsertEmoji }: EmojiPickerProps) {
+export function EmojiPicker({
+  onInsertEmoji,
+  selectedColor,
+  onSelectedColorChange,
+}: EmojiPickerProps) {
   const searchId = useId()
   const { favorites, toggleFavorite } = useFavorites()
   const [query, setQuery] = useState("")
   const [favoritesOnly, setFavoritesOnly] = useState(false)
-  const [selectedColor, setSelectedColor] = useState(COLORS[0].hex)
   const [copyStatus, setCopyStatus] = useState("")
+  const activeColor =
+    COLORS.find((color) => color.hex === selectedColor)?.hex ?? COLORS[0].hex
   const emojis = filterEmojis(EMOJIS, query, favorites, favoritesOnly)
 
   async function handleCopyEmoji(emoji: string) {
-    const text = `<color=#${selectedColor}>${emoji}`
+    const text = `<color=#${activeColor}>${emoji}`
     const copied = await copyText(text)
 
     setCopyStatus(copied ? `Copied ${text}` : "Copy failed.")
@@ -63,7 +70,7 @@ export function EmojiPicker({ onInsertEmoji }: EmojiPickerProps) {
 
       <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Emoji copy color">
         {COLORS.map((color) => {
-          const selected = color.hex === selectedColor
+          const selected = color.hex === activeColor
 
           return (
             <button
@@ -72,7 +79,7 @@ export function EmojiPicker({ onInsertEmoji }: EmojiPickerProps) {
               title={`${color.name} (#${color.hex})`}
               aria-label={`${color.name} color`}
               aria-pressed={selected}
-              onClick={() => setSelectedColor(color.hex)}
+              onClick={() => onSelectedColorChange(color.hex)}
               className={`size-8 rounded-full border border-foreground/20 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${selected ? "ring-2 ring-ring ring-offset-2" : ""}`}
               style={{ backgroundColor: `#${color.hex}` }}
             />
