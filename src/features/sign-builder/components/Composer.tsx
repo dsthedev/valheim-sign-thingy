@@ -1,4 +1,11 @@
-import { useId, useState } from "react"
+import {
+  useId,
+  useImperativeHandle,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type Ref,
+} from "react"
 import { Copy } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -8,11 +15,46 @@ import { copyText } from "@/features/sign-builder/clipboard"
 type ComposerProps = {
   value: string
   onValueChange: (value: string) => void
+  ref?: Ref<ComposerHandle>
 }
 
-export function Composer({ value, onValueChange }: ComposerProps) {
+export type ComposerHandle = {
+  insertText: (text: string) => void
+}
+
+export function Composer({ value, onValueChange, ref }: ComposerProps) {
   const inputId = useId()
+  const textareaRef = useRef<HTMLTextAreaElement>(null)
+  const pendingCursor = useRef<number | null>(null)
   const [copyStatus, setCopyStatus] = useState("")
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      insertText(text) {
+        const textarea = textareaRef.current
+        const start = textarea?.selectionStart ?? value.length
+        const end = textarea?.selectionEnd ?? value.length
+
+        pendingCursor.current = start + text.length
+        onValueChange(`${value.slice(0, start)}${text}${value.slice(end)}`)
+        textarea?.focus()
+      },
+    }),
+    [onValueChange, value],
+  )
+
+  useLayoutEffect(() => {
+    const cursor = pendingCursor.current
+    const textarea = textareaRef.current
+
+    if (cursor === null || !textarea) {
+      return
+    }
+
+    textarea.setSelectionRange(cursor, cursor)
+    pendingCursor.current = null
+  }, [value])
 
   async function handleCopy() {
     if (!value) {
@@ -34,6 +76,7 @@ export function Composer({ value, onValueChange }: ComposerProps) {
         Sign text
       </label>
       <Textarea
+        ref={textareaRef}
         id={inputId}
         rows={4}
         value={value}
@@ -42,6 +85,7 @@ export function Composer({ value, onValueChange }: ComposerProps) {
           setCopyStatus("")
         }}
         placeholder="Type text or insert emojis..."
+        className="text-2xl leading-relaxed"
       />
       <div className="flex min-h-8 items-center gap-3">
         <Button type="button" variant="outline" onClick={handleCopy}>

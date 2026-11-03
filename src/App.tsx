@@ -1,20 +1,29 @@
-import { Button } from "@/components/ui/button"
+import { useRef, useState } from "react"
+
+import {
+  Composer,
+  type ComposerHandle,
+} from "@/features/sign-builder/components/Composer"
+import { EmojiPicker } from "@/features/sign-builder/components/EmojiPicker"
 
 export function App() {
+  const [composition, setComposition] = useState("")
+  const composerRef = useRef<ComposerHandle>(null)
+
   return (
-    <div className="flex min-h-svh p-6">
-      <div className="flex max-w-md min-w-0 flex-col gap-4 text-sm leading-loose">
-        <div>
-          <h1 className="font-medium">Project ready!</h1>
-          <p>You may now add components and start building.</p>
-          <p>We&apos;ve already added the button component for you.</p>
-          <Button className="mt-2">Button</Button>
-        </div>
-        <div className="font-mono text-xs text-muted-foreground">
-          (Press <kbd>d</kbd> to toggle dark mode)
-        </div>
-      </div>
-    </div>
+    <main className="mx-auto flex min-h-svh w-full max-w-3xl flex-col gap-8 px-4 py-8 sm:px-6 sm:py-12">
+      <header className="border-b pb-5">
+        <h1 className="text-2xl font-semibold">Valheim Sign Builder</h1>
+      </header>
+      <Composer
+        ref={composerRef}
+        value={composition}
+        onValueChange={setComposition}
+      />
+      <EmojiPicker
+        onInsertEmoji={(emoji) => composerRef.current?.insertText(emoji)}
+      />
+    </main>
   )
 }
 
