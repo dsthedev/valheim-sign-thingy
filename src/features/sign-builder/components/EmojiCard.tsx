@@ -43,7 +43,9 @@ export function EmojiCard({
         onClick={() => onCopyEmoji(emoji.emoji)}
         className="h-auto w-full flex-col gap-2 px-1 pt-6 pb-1 whitespace-normal"
       >
-        <span className="text-4xl leading-none">{emoji.emoji}</span>
+        <span className="openmoji-preview text-4xl leading-none">
+          {emoji.emoji}
+        </span>
         <span className="w-full text-center text-xs leading-tight break-words">
           {emoji.name}
         </span>

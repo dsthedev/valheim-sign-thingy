@@ -85,7 +85,7 @@ export function Composer({ value, onValueChange, ref }: ComposerProps) {
           setCopyStatus("")
         }}
         placeholder="Type text or insert emojis..."
-        className="text-2xl leading-relaxed"
+        className="openmoji-preview text-2xl leading-relaxed"
       />
       <div className="flex min-h-8 items-center gap-3">
         <Button type="button" variant="outline" onClick={handleCopy}>

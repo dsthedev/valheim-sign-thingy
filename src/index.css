@@ -3,6 +3,16 @@
 @import "shadcn/tailwind.css";
 @import "@fontsource-variable/inter";
 
+@font-face {
+  font-family: "OpenMoji Black";
+  src: url("./assets/OpenMoji-black-glyf.woff2") format("woff2");
+  font-display: swap;
+}
+
+.openmoji-preview {
+  font-family: "OpenMoji Black", "Inter Variable", sans-serif;
+}
+
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
