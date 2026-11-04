@@ -12,6 +12,55 @@ import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { copyText } from "@/features/sign-builder/clipboard"
 
+const MIN_FONT_SIZE = 24
+const MAX_FONT_SIZE = 64
+
+function getFittingFontSize(textarea: HTMLTextAreaElement, value: string) {
+  if (!value) {
+    return MAX_FONT_SIZE
+  }
+
+  const measurement = textarea.cloneNode(false) as HTMLTextAreaElement
+  measurement.value = value
+  measurement.id = ""
+  measurement.setAttribute("aria-hidden", "true")
+  measurement.tabIndex = -1
+  measurement.style.position = "fixed"
+  measurement.style.top = "0"
+  measurement.style.left = "-10000px"
+  measurement.style.visibility = "hidden"
+  measurement.style.pointerEvents = "none"
+  measurement.style.width = `${textarea.clientWidth}px`
+  measurement.style.height = `${textarea.clientHeight}px`
+  measurement.style.resize = "none"
+  measurement.style.overflow = "hidden"
+  document.body.append(measurement)
+
+  let minimum = MIN_FONT_SIZE
+  let maximum = MAX_FONT_SIZE
+  let bestFit = MIN_FONT_SIZE
+
+  while (minimum <= maximum) {
+    const fontSize = Math.floor((minimum + maximum) / 2)
+
+    measurement.style.fontSize = `${fontSize}px`
+    measurement.style.lineHeight = `${fontSize * 1.1}px`
+
+    if (
+      measurement.scrollWidth <= measurement.clientWidth + 1 &&
+      measurement.scrollHeight <= measurement.clientHeight + 1
+    ) {
+      bestFit = fontSize
+      minimum = fontSize + 1
+    } else {
+      maximum = fontSize - 1
+    }
+  }
+
+  measurement.remove()
+  return bestFit
+}
+
 type ComposerProps = {
   value: string
   onValueChange: (value: string) => void
@@ -33,6 +82,7 @@ export function Composer({
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const pendingCursor = useRef<number | null>(null)
   const [copyStatus, setCopyStatus] = useState("")
+  const [fontSize, setFontSize] = useState(MAX_FONT_SIZE)
 
   useImperativeHandle(
     ref,
@@ -62,6 +112,36 @@ export function Composer({
     pendingCursor.current = null
   }, [value])
 
+  useLayoutEffect(() => {
+    const textarea = textareaRef.current
+
+    if (!textarea) {
+      return
+    }
+
+    let disposed = false
+    const updateFontSize = () => {
+      const nextFontSize = getFittingFontSize(textarea, value)
+      setFontSize((currentFontSize) =>
+        currentFontSize === nextFontSize ? currentFontSize : nextFontSize,
+      )
+    }
+    const observer = new ResizeObserver(updateFontSize)
+
+    observer.observe(textarea)
+    updateFontSize()
+    document.fonts.ready.then(() => {
+      if (!disposed) {
+        updateFontSize()
+      }
+    })
+
+    return () => {
+      disposed = true
+      observer.disconnect()
+    }
+  }, [value])
+
   async function handleCopy() {
     if (!value) {
       setCopyStatus("Enter sign text to copy.")
@@ -82,7 +162,7 @@ export function Composer({
         className="pointer-events-none absolute top-[40%] bottom-[-1rem] left-1/2 z-20 w-6 -translate-x-1/2 border-x-4 border-[#4b2d1b] bg-[#80502f] shadow-md"
       />
       <div className="relative z-30 flex w-full max-w-7xl flex-col items-center gap-2">
-        <div className="relative aspect-[2/1] w-[90%] max-w-3xl border-[10px] border-[#4b2d1b] bg-[#99633b] p-3 shadow-[0_12px_24px_rgba(27,39,35,0.3)] sm:w-2/3 sm:border-[14px] sm:p-5 lg:w-2/5">
+        <div className="sign-text-container relative aspect-[2/1] w-[90%] max-w-3xl border-[10px] border-[#4b2d1b] bg-[#99633b] p-3 shadow-[0_12px_24px_rgba(27,39,35,0.3)] sm:w-2/3 sm:border-[14px] sm:p-5 lg:w-2/5">
           <label
             id={`${inputId}-label`}
             htmlFor={inputId}
@@ -100,8 +180,8 @@ export function Composer({
               setCopyStatus("")
             }}
             placeholder="Type text or insert emojis..."
-            className="openmoji-preview h-full min-h-0 w-full resize-none rounded-none border-0 bg-transparent px-3 py-3 text-center text-2xl leading-relaxed placeholder:text-[#382315]/70 focus-visible:border-0 focus-visible:ring-0 sm:px-5 sm:py-5 sm:text-[2rem]"
-            style={{ color: textColor }}
+            className="openmoji-preview h-full min-h-0 w-full resize-none rounded-none border-0 bg-transparent px-3 py-3 text-center placeholder:text-[#382315]/70 focus-visible:border-0 focus-visible:ring-0 sm:px-5 sm:py-5"
+            style={{ color: textColor, fontSize, lineHeight: 1.1 }}
           />
         </div>
         <div className="flex min-h-12 w-[90%] max-w-3xl items-center justify-end gap-2 pr-4 sm:w-2/3 lg:w-2/5">

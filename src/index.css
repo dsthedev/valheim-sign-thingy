@@ -13,6 +13,15 @@
   font-family: "OpenMoji Black", "Inter Variable", sans-serif;
 }
 
+.sign-preview-container {
+  container-type: inline-size;
+}
+
+.sign-preview-text {
+  font-size: clamp(0.5rem, 16cqi, 1rem);
+  line-height: 1.1;
+}
+
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
