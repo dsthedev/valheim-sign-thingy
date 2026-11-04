@@ -3,6 +3,7 @@ import { Code2, Heart, Moon, Sun } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { useTheme } from "@/components/theme-provider"
+import { toast } from "@/components/ui/toast"
 import {
   Composer,
   type ComposerHandle,
@@ -19,6 +20,12 @@ export function App() {
     theme === "dark" ||
     (theme === "system" &&
       window.matchMedia("(prefers-color-scheme: dark)").matches)
+
+  function handleSelectedColorChange(color: string) {
+    setSelectedColor(color)
+    const colorName = COLORS.find((option) => option.hex === color)?.name
+    toast.success(`${colorName ?? "SIGN"} COLOR CHANGED`)
+  }
 
   return (
     <div className="flex min-h-svh flex-col">
@@ -38,8 +45,9 @@ export function App() {
       <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-5 px-4 py-5 sm:px-6 sm:py-6">
         <EmojiPicker
           composition={composition}
+          onClearComposition={() => setComposition("")}
           selectedColor={selectedColor}
-          onSelectedColorChange={setSelectedColor}
+          onSelectedColorChange={handleSelectedColorChange}
           onInsertEmoji={(emoji) => composerRef.current?.insertText(emoji)}
         />
       </main>

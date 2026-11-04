@@ -3,13 +3,13 @@ import {
     useImperativeHandle,
     useLayoutEffect,
     useRef,
-    useState,
     type Ref,
 } from "react"
 import { Copy, Trash2 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
+import { toast } from "@/components/ui/toast"
 import { copyText } from "@/features/sign-builder/clipboard"
 
 function getWrappedTextHeight(textarea: HTMLTextAreaElement, value: string) {
@@ -67,7 +67,6 @@ export function Composer({
     const inputId = useId()
     const textareaRef = useRef<HTMLTextAreaElement>(null)
     const pendingCursor = useRef<number | null>(null)
-    const [copyStatus, setCopyStatus] = useState("")
 
     useImperativeHandle(
         ref,
@@ -79,7 +78,6 @@ export function Composer({
 
                 pendingCursor.current = start + text.length
                 onValueChange(`${value.slice(0, start)}${text}${value.slice(end)}`)
-                textarea?.focus()
             },
         }),
         [onValueChange, value],
@@ -135,19 +133,23 @@ export function Composer({
 
     async function handleCopy() {
         if (!value) {
-            setCopyStatus("Enter sign text to copy.")
+            toast.error("ENTER SIGN TEXT TO COPY")
             return
         }
 
         const copied = await copyText(value)
-        setCopyStatus(copied ? "Sign text copied." : "Copy failed.")
+        if (copied) {
+            toast.success("SIGN TEXT COPIED")
+        } else {
+            toast.error("COPY FAILED")
+        }
     }
 
-    function replaceComposition(nextValue: string) {
+    function replaceComposition(nextValue: string, message: string) {
         pendingCursor.current = nextValue.length
         onValueChange(nextValue)
-        setCopyStatus("")
         textareaRef.current?.focus()
+        toast.success(message)
     }
 
     return (
@@ -187,7 +189,6 @@ export function Composer({
                             }
 
                             onValueChange(normalizedValue)
-                            setCopyStatus("")
                         }}
                         placeholder="?"
                         className="openmoji-preview h-full min-h-0 w-full resize-none rounded-none border-0 bg-transparent px-3 py-3 text-center text-6xl leading-tight placeholder:text-[#abc]/70 focus-visible:border-0 focus-visible:ring-0 sm:px-5 sm:py-5 sm:text-4xl md:text-8xl lg:text-7xl xl:text-8xl 2xl:text-[8rem]"
@@ -202,7 +203,7 @@ export function Composer({
                             size="icon-lg"
                             title="Set sign to house"
                             aria-label="Set sign to house"
-                            onClick={() => replaceComposition("🏠")}
+                            onClick={() => replaceComposition("🏠", "HOUSE SIGN ADDED")}
                             className="rounded-full bg-transparent hover:bg-black/10"
                         >
                             <span aria-hidden="true" className="openmoji-preview text-2xl">
@@ -215,7 +216,7 @@ export function Composer({
                             size="icon-lg"
                             title="Set sign to money bag"
                             aria-label="Set sign to money bag"
-                            onClick={() => replaceComposition("💰")}
+                            onClick={() => replaceComposition("💰", "MONEY BAG SIGN ADDED")}
                             className="rounded-full bg-transparent hover:bg-black/10"
                         >
                             <span aria-hidden="true" className="openmoji-preview text-2xl">
@@ -228,7 +229,7 @@ export function Composer({
                             size="icon-lg"
                             title="Set sign to flame"
                             aria-label="Set sign to flame"
-                            onClick={() => replaceComposition("🔥")}
+                            onClick={() => replaceComposition("🔥", "FLAME SIGN ADDED")}
                             className="rounded-full bg-transparent hover:bg-black/10"
                         >
                             <span aria-hidden="true" className="openmoji-preview text-2xl">
@@ -241,7 +242,7 @@ export function Composer({
                             size="icon-lg"
                             title="Set sign to question mark"
                             aria-label="Set sign to question mark"
-                            onClick={() => replaceComposition("❓")}
+                            onClick={() => replaceComposition("❓", "QUESTION SIGN ADDED")}
                             className="rounded-full bg-transparent hover:bg-black/10"
                         >
                             <span aria-hidden="true" className="openmoji-preview text-2xl">
@@ -250,13 +251,6 @@ export function Composer({
                         </Button>
                     </div>
                     <div className="flex items-center gap-2">
-                        <span
-                            className="text-sm text-white"
-                            role="status"
-                            aria-live="polite"
-                        >
-                            {copyStatus}
-                        </span>
                         <Button
                             type="button"
                             variant="ghost"
@@ -267,14 +261,15 @@ export function Composer({
                             className="rounded-full bg-transparent hover:bg-black/10"
                         >
                             <Copy aria-hidden="true" className="size-6" />
-                        </Button>            <Button
+                        </Button>
+                        <Button
                             type="button"
                             variant="ghost"
                             size="icon-lg"
                             title="Clear sign"
                             aria-label="Clear sign"
                             disabled={!value}
-                            onClick={() => replaceComposition("")}
+                            onClick={() => replaceComposition("", "SIGN CLEARED")}
                             className="rounded-full bg-transparent hover:bg-black/10"
                         >
                             <Trash2 aria-hidden="true" className="size-6" />

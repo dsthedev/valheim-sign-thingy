@@ -27,6 +27,7 @@ export function EmojiCard({
         title={`${isFavorite ? "Remove" : "Add"} ${emoji.name} ${isFavorite ? "from" : "to"} favorites`}
         aria-label={`${isFavorite ? "Remove" : "Add"} ${emoji.name} ${isFavorite ? "from" : "to"} favorites`}
         aria-pressed={isFavorite}
+        onMouseDown={(event) => event.preventDefault()}
         onClick={() => onToggleFavorite(emoji.emoji)}
         className="absolute top-1 right-1 text-amber-600"
       >

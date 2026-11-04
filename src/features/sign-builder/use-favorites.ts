@@ -41,5 +41,9 @@ export function useFavorites() {
     })
   }
 
-  return { favorites, toggleFavorite }
+  function clearFavorites() {
+    setFavorites(new Set())
+  }
+
+  return { favorites, toggleFavorite, clearFavorites }
 }
