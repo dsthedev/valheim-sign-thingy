@@ -152,7 +152,7 @@ export function Composer({
 
     return (
         <section
-            className="relative isolate flex min-h-[28rem] flex-col items-center justify-center overflow-visible bg-sky-400 px-4 pb-16 sm:min-h-[30rem]"
+            className="relative isolate flex min-h-[22rem] flex-col items-center justify-center overflow-visible bg-sky-400 px-4 pb-6 sm:min-h-[22rem]"
             aria-labelledby={`${inputId}-label`}
         >
             <div
@@ -189,8 +189,8 @@ export function Composer({
                             onValueChange(normalizedValue)
                             setCopyStatus("")
                         }}
-                        placeholder="? ..."
-                        className="openmoji-preview h-full min-h-0 w-full resize-none rounded-none border-0 bg-transparent px-3 py-3 text-center text-2xl leading-tight placeholder:text-[#382315]/70 focus-visible:border-0 focus-visible:ring-0 sm:px-5 sm:py-5 sm:text-4xl md:text-5xl lg:text-7xl xl:text-8xl 2xl:text-[8rem]"
+                        placeholder="?"
+                        className="openmoji-preview h-full min-h-0 w-full resize-none rounded-none border-0 bg-transparent px-3 py-3 text-center text-6xl leading-tight placeholder:text-[#abc]/70 focus-visible:border-0 focus-visible:ring-0 sm:px-5 sm:py-5 sm:text-4xl md:text-8xl lg:text-7xl xl:text-8xl 2xl:text-[8rem]"
                         style={{ color: textColor }}
                     />
                 </div>
