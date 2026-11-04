@@ -1,5 +1,8 @@
 import { useRef, useState } from "react"
+import { Code2, Heart, Moon, Sun } from "lucide-react"
 
+import { Button } from "@/components/ui/button"
+import { useTheme } from "@/components/theme-provider"
 import {
   Composer,
   type ComposerHandle,
@@ -11,11 +14,20 @@ export function App() {
   const [composition, setComposition] = useState("")
   const [selectedColor, setSelectedColor] = useState(COLORS[0].hex)
   const composerRef = useRef<ComposerHandle>(null)
+  const { theme, setTheme } = useTheme()
+  const isDark =
+    theme === "dark" ||
+    (theme === "system" &&
+      window.matchMedia("(prefers-color-scheme: dark)").matches)
 
   return (
-    <div className="min-h-svh">
-      <header className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6">
-        <h1 className="text-2xl font-semibold">Valheim Sign Builder</h1>
+    <div className="flex min-h-svh flex-col">
+      <header className="w-full bg-sky-400 px-4 py-7 sm:px-6 sm:py-10">
+        <div className="mx-auto w-full max-w-7xl">
+          <h1 className="norse-title text-5xl leading-none text-[#4b2d1b] sm:text-7xl lg:text-8xl">
+            Valheim Sign Thingy
+          </h1>
+        </div>
       </header>
       <Composer
         ref={composerRef}
@@ -23,7 +35,7 @@ export function App() {
         onValueChange={setComposition}
         textColor={`#${selectedColor}`}
       />
-      <main className="mx-auto flex w-full max-w-7xl flex-col gap-8 px-4 py-8 sm:px-6 sm:py-10">
+      <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-8 px-4 py-8 sm:px-6 sm:py-10">
         <EmojiPicker
           composition={composition}
           selectedColor={selectedColor}
@@ -31,6 +43,30 @@ export function App() {
           onInsertEmoji={(emoji) => composerRef.current?.insertText(emoji)}
         />
       </main>
+      <footer className="mt-auto flex w-full items-center justify-between border-t border-border px-4 py-3 sm:px-6">
+        <div
+          className="flex items-center gap-2 text-muted-foreground"
+          role="img"
+          aria-label="Code plus heart"
+        >
+          <Code2 aria-hidden="true" className="size-5" />
+          <span aria-hidden="true">+</span>
+          <Heart aria-hidden="true" className="size-5 text-rose-700" />
+        </div>
+        <p className="hidden">
+          By <a href="#">Author Name</a>
+        </p>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          title={isDark ? "Switch to light theme" : "Switch to dark theme"}
+          aria-label={isDark ? "Switch to light theme" : "Switch to dark theme"}
+          onClick={() => setTheme(isDark ? "light" : "dark")}
+        >
+          {isDark ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
+        </Button>
+      </footer>
     </div>
   )
 }

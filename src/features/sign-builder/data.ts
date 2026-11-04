@@ -16,17 +16,17 @@ export type EmojiEntry = {
 }
 
 export const COLORS: ColorOption[] = [
-            { name: "white", hex: "fff" },
-            { name: "Black", hex: "222" },
-            { name: "Gray", hex: "888" },
-            { name: "Red", hex: "f88" },
-            { name: "Orange", hex: "fb7" },
-            { name: "Yellow", hex: "fe8" },
-            { name: "Green", hex: "ada" },
-            { name: "Blue", hex: "9cf" },
-            { name: "Indigo", hex: "aae" },
-            { name: "Violet", hex: "cae" }
-        ]
+  { name: "Ivory", hex: "EED" },
+  { name: "Black", hex: "222" },
+  { name: "Gold", hex: "DB7" },
+  { name: "Orange", hex: "A53" },
+  { name: "Crimson", hex: "833" },
+  { name: "Moss", hex: "675" },
+  { name: "Slate", hex: "567" },
+  { name: "Taupe", hex: "876" },
+  { name: "Stone", hex: "BBA" },
+  { name: "Amber", hex: "D84" },
+]
 
 export const EMOJIS: EmojiEntry[] = [
             { emoji: "😀", name: "grinning face", meta: {} },

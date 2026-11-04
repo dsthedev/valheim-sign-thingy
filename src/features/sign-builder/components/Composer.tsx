@@ -6,7 +6,7 @@ import {
   useState,
   type Ref,
 } from "react"
-import { Copy } from "lucide-react"
+import { Copy, Trash2 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
@@ -152,6 +152,13 @@ export function Composer({
     setCopyStatus(copied ? "Sign text copied." : "Copy failed.")
   }
 
+  function replaceComposition(nextValue: string) {
+    pendingCursor.current = nextValue.length
+    onValueChange(nextValue)
+    setCopyStatus("")
+    textareaRef.current?.focus()
+  }
+
   return (
     <section
       className="relative isolate flex min-h-[34rem] flex-col items-center justify-center overflow-visible bg-sky-400 px-4 pb-20"
@@ -176,7 +183,7 @@ export function Composer({
             rows={4}
             value={value}
             onChange={(event) => {
-              onValueChange(event.currentTarget.value)
+              onValueChange(event.currentTarget.value.toUpperCase())
               setCopyStatus("")
             }}
             placeholder="Type text or insert emojis..."
@@ -184,25 +191,93 @@ export function Composer({
             style={{ color: textColor, fontSize, lineHeight: 1.1 }}
           />
         </div>
-        <div className="flex min-h-12 w-[90%] max-w-3xl items-center justify-end gap-2 pr-4 sm:w-2/3 lg:w-2/5">
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-lg"
-            title="Copy sign text"
-            aria-label="Copy sign text"
-            onClick={handleCopy}
-            className="rounded-full bg-transparent hover:bg-black/10"
-          >
-            <Copy aria-hidden="true" className="size-6" />
-          </Button>
-          <span
-            className="text-sm text-white"
-            role="status"
-            aria-live="polite"
-          >
-            {copyStatus}
-          </span>
+        <div className="flex min-h-12 w-[90%] max-w-3xl items-center justify-between gap-2 sm:w-2/3 lg:w-2/5">
+          <div className="flex items-center gap-0.5 sm:gap-1">
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-lg"
+              title="Clear sign"
+              aria-label="Clear sign"
+              disabled={!value}
+              onClick={() => replaceComposition("")}
+              className="rounded-full bg-transparent hover:bg-black/10"
+            >
+              <Trash2 aria-hidden="true" className="size-6" />
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-lg"
+              title="Set sign to house"
+              aria-label="Set sign to house"
+              onClick={() => replaceComposition("🏠")}
+              className="rounded-full bg-transparent hover:bg-black/10"
+            >
+              <span aria-hidden="true" className="openmoji-preview text-2xl">
+                🏠
+              </span>
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-lg"
+              title="Set sign to money bag"
+              aria-label="Set sign to money bag"
+              onClick={() => replaceComposition("💰")}
+              className="rounded-full bg-transparent hover:bg-black/10"
+            >
+              <span aria-hidden="true" className="openmoji-preview text-2xl">
+                💰
+              </span>
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-lg"
+              title="Set sign to flame"
+              aria-label="Set sign to flame"
+              onClick={() => replaceComposition("🔥")}
+              className="rounded-full bg-transparent hover:bg-black/10"
+            >
+              <span aria-hidden="true" className="openmoji-preview text-2xl">
+                🔥
+              </span>
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-lg"
+              title="Set sign to question mark"
+              aria-label="Set sign to question mark"
+              onClick={() => replaceComposition("❓")}
+              className="rounded-full bg-transparent hover:bg-black/10"
+            >
+              <span aria-hidden="true" className="openmoji-preview text-2xl">
+                ❓
+              </span>
+            </Button>
+          </div>
+          <div className="flex items-center gap-2">
+            <span
+              className="text-sm text-white"
+              role="status"
+              aria-live="polite"
+            >
+              {copyStatus}
+            </span>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-lg"
+              title="Copy sign text"
+              aria-label="Copy sign text"
+              onClick={handleCopy}
+              className="rounded-full bg-transparent hover:bg-black/10"
+            >
+              <Copy aria-hidden="true" className="size-6" />
+            </Button>
+          </div>
         </div>
       </div>
       <div
