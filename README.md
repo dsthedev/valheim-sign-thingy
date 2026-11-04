@@ -2,6 +2,8 @@
 
 A React, TypeScript, Vite, and shadcn/ui app for composing and copying text, symbols, and emoji for Valheim signs.
 
+[Open Valheim Sign Thingy](https://dsthedev.github.io/valheim-sign-thingy/)
+
 ## Features
 
 - Search 1,922 emoji catalog entries by name, emoji character, keywords, or aliases. Search ignores case and diacritics.
