@@ -22,9 +22,9 @@ export function App() {
 
   return (
     <div className="flex min-h-svh flex-col">
-      <header className="w-full bg-sky-400 px-4 py-7 sm:px-6 sm:py-10">
+      <header className="w-full bg-sky-400 px-4 py-4 sm:px-6 sm:py-6">
         <div className="mx-auto w-full max-w-7xl">
-          <h1 className="norse-title text-5xl leading-none text-[#4b2d1b] sm:text-7xl lg:text-8xl">
+          <h1 className="norse-title text-center text-5xl leading-none text-white sm:text-7xl lg:text-8xl">
             Valheim Sign Thingy
           </h1>
         </div>
@@ -35,7 +35,7 @@ export function App() {
         onValueChange={setComposition}
         textColor={`#${selectedColor}`}
       />
-      <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-8 px-4 py-8 sm:px-6 sm:py-10">
+      <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-5 px-4 py-5 sm:px-6 sm:py-6">
         <EmojiPicker
           composition={composition}
           selectedColor={selectedColor}
@@ -43,7 +43,7 @@ export function App() {
           onInsertEmoji={(emoji) => composerRef.current?.insertText(emoji)}
         />
       </main>
-      <footer className="mt-auto flex w-full items-center justify-between border-t border-border px-4 py-3 sm:px-6">
+      <footer className="mt-auto flex w-full items-center justify-between border-t border-border px-4 py-2 sm:px-6">
         <div
           className="flex items-center gap-2 text-muted-foreground"
           role="img"
