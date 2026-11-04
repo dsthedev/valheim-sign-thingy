@@ -7,7 +7,10 @@ import { toast } from "@/components/ui/toast"
 import { COLORS, EMOJIS } from "@/features/sign-builder/data"
 import { filterEmojis } from "@/features/sign-builder/search"
 import { useFavorites } from "@/features/sign-builder/use-favorites"
-import { copyText } from "@/features/sign-builder/clipboard"
+import {
+  copyText,
+  withValheimColorTag,
+} from "@/features/sign-builder/clipboard"
 import { EmojiCard } from "@/features/sign-builder/components/EmojiCard"
 import { ColorPicker } from "@/features/sign-builder/components/ColorPicker"
 
@@ -83,7 +86,7 @@ export function EmojiPicker({
   }, [clearConfirmationOpen])
 
   async function handleCopyEmoji(emoji: string) {
-    const text = `<color=#${activeColor}>${emoji}`
+    const text = withValheimColorTag(emoji, activeColor)
     const copied = await copyText(text)
 
     if (copied) {
@@ -104,7 +107,9 @@ export function EmojiPicker({
       return
     }
 
-    const copied = await copyText(composition)
+    const copied = await copyText(
+      withValheimColorTag(composition, activeColor),
+    )
     if (copied) {
       toast.success("SIGN TEXT COPIED")
     } else {

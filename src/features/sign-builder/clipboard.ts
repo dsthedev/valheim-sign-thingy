@@ -1,3 +1,9 @@
+export function withValheimColorTag(text: string, color: string): string {
+  const hex = color.startsWith("#") ? color.slice(1) : color
+
+  return `<color=#${hex}>${text}`
+}
+
 export async function copyText(text: string): Promise<boolean> {
   try {
     await navigator.clipboard.writeText(text)

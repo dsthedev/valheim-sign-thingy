@@ -10,7 +10,10 @@ import { Copy, Trash2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { toast } from "@/components/ui/toast"
-import { copyText } from "@/features/sign-builder/clipboard"
+import {
+    copyText,
+    withValheimColorTag,
+} from "@/features/sign-builder/clipboard"
 
 function getWrappedTextHeight(textarea: HTMLTextAreaElement, value: string) {
     const computedStyle = window.getComputedStyle(textarea)
@@ -137,7 +140,7 @@ export function Composer({
             return
         }
 
-        const copied = await copyText(value)
+        const copied = await copyText(withValheimColorTag(value, textColor))
         if (copied) {
             toast.success("SIGN TEXT COPIED")
         } else {
