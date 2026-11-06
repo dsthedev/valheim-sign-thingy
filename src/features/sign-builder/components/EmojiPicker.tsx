@@ -193,7 +193,10 @@ export function EmojiPicker({
       <div ref={gridTopRef} aria-hidden="true" className="h-px" />
 
       {emojis.length > 0 ? (
-        <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8">
+        <div
+          className="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8"
+          style={{ overflowAnchor: "none" }}
+        >
           {emojis.map((emoji) => (
             <EmojiCard
               key={`${emoji.emoji}-${emoji.name}`}
