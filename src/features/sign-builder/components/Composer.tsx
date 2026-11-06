@@ -54,7 +54,7 @@ type ComposerProps = {
     value: string
     onValueChange: (value: string) => void
     textColor: string
-    textSize: number
+    textSize: number | null
     ref?: Ref<ComposerHandle>
 }
 

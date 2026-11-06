@@ -21,8 +21,8 @@ type EmojiPickerProps = {
   composition: string
   selectedColor: string
   onSelectedColorChange: (color: string) => void
-  selectedSize: number
-  onSelectedSizeChange: (size: number) => void
+  selectedSize: number | null
+  onSelectedSizeChange: (size: number | null) => void
 }
 
 export function EmojiPicker({

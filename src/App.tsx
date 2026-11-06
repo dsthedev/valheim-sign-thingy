@@ -9,12 +9,12 @@ import {
   type ComposerHandle,
 } from "@/features/sign-builder/components/Composer"
 import { EmojiPicker } from "@/features/sign-builder/components/EmojiPicker"
-import { COLORS, DEFAULT_SIGN_SIZE } from "@/features/sign-builder/data"
+import { COLORS } from "@/features/sign-builder/data"
 
 export function App() {
   const [composition, setComposition] = useState("")
   const [selectedColor, setSelectedColor] = useState(COLORS[0].hex)
-  const [selectedSize, setSelectedSize] = useState(DEFAULT_SIGN_SIZE)
+  const [selectedSize, setSelectedSize] = useState<number | null>(null)
   const composerRef = useRef<ComposerHandle>(null)
   const { theme, setTheme } = useTheme()
   const isDark =
@@ -28,9 +28,13 @@ export function App() {
     toast.success(`${colorName ?? "SIGN"} COLOR CHANGED`)
   }
 
-  function handleSelectedSizeChange(size: number) {
+  function handleSelectedSizeChange(size: number | null) {
     setSelectedSize(size)
-    toast.success(`SIGN TEXT SIZE CHANGED TO ${size}`)
+    toast.success(
+      size === null
+        ? "SIGN TEXT SIZE SET TO DEFAULT"
+        : `SIGN TEXT SIZE CHANGED TO ${size}`,
+    )
   }
 
   return (

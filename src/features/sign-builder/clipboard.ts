@@ -1,11 +1,13 @@
 export function withValheimTextTags(
   text: string,
   color: string,
-  size: number,
+  size: number | null,
 ): string {
   const hex = color.startsWith("#") ? color.slice(1) : color
 
-  return `<color=#${hex}><size=${size}>${text}`
+  const sizeTag = size === null ? "" : `<size=${size}>`
+
+  return `<color=#${hex}>${sizeTag}${text}`
 }
 
 export async function copyText(text: string): Promise<boolean> {

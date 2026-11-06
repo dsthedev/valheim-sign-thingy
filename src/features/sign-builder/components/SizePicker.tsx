@@ -3,8 +3,8 @@ import { useId } from "react"
 import { SIGN_SIZE_MAX, SIGN_SIZE_MIN } from "@/features/sign-builder/data"
 
 type SizePickerProps = {
-  selectedSize: number
-  onSelectedSizeChange: (size: number) => void
+  selectedSize: number | null
+  onSelectedSizeChange: (size: number | null) => void
   compact?: boolean
 }
 
@@ -31,12 +31,14 @@ export function SizePicker({
       </label>
       <select
         id={inputId}
-        value={selectedSize}
-        onChange={(event) =>
-          onSelectedSizeChange(Number(event.currentTarget.value))
-        }
+        value={selectedSize ?? "default"}
+        onChange={(event) => {
+          const value = event.currentTarget.value
+          onSelectedSizeChange(value === "default" ? null : Number(value))
+        }}
         className="h-8 border border-input bg-background px-2 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring/50"
       >
+        <option value="default">Default</option>
         {sizes.map((size) => (
           <option key={size} value={size}>
             {size}

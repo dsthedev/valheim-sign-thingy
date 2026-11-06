@@ -28,7 +28,6 @@ export const COLORS: ColorOption[] = [
   { name: "Amber", hex: "D84" },
 ]
 
-export const DEFAULT_SIGN_SIZE = 11
 export const SIGN_SIZE_MIN = 4
 export const SIGN_SIZE_MAX = 24
 
