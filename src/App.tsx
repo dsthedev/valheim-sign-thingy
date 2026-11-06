@@ -9,11 +9,12 @@ import {
   type ComposerHandle,
 } from "@/features/sign-builder/components/Composer"
 import { EmojiPicker } from "@/features/sign-builder/components/EmojiPicker"
-import { COLORS } from "@/features/sign-builder/data"
+import { COLORS, DEFAULT_SIGN_SIZE } from "@/features/sign-builder/data"
 
 export function App() {
   const [composition, setComposition] = useState("")
   const [selectedColor, setSelectedColor] = useState(COLORS[0].hex)
+  const [selectedSize, setSelectedSize] = useState(DEFAULT_SIGN_SIZE)
   const composerRef = useRef<ComposerHandle>(null)
   const { theme, setTheme } = useTheme()
   const isDark =
@@ -25,6 +26,11 @@ export function App() {
     setSelectedColor(color)
     const colorName = COLORS.find((option) => option.hex === color)?.name
     toast.success(`${colorName ?? "SIGN"} COLOR CHANGED`)
+  }
+
+  function handleSelectedSizeChange(size: number) {
+    setSelectedSize(size)
+    toast.success(`SIGN TEXT SIZE CHANGED TO ${size}`)
   }
 
   return (
@@ -41,6 +47,7 @@ export function App() {
         value={composition}
         onValueChange={setComposition}
         textColor={`#${selectedColor}`}
+        textSize={selectedSize}
       />
       <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-5 px-4 py-5 sm:px-6 sm:py-6">
         <EmojiPicker
@@ -48,6 +55,8 @@ export function App() {
           onClearComposition={() => setComposition("")}
           selectedColor={selectedColor}
           onSelectedColorChange={handleSelectedColorChange}
+          selectedSize={selectedSize}
+          onSelectedSizeChange={handleSelectedSizeChange}
           onInsertEmoji={(emoji) => composerRef.current?.insertText(emoji)}
         />
       </main>

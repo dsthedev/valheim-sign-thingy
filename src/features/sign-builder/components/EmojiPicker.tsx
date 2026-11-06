@@ -9,10 +9,11 @@ import { filterEmojis } from "@/features/sign-builder/search"
 import { useFavorites } from "@/features/sign-builder/use-favorites"
 import {
   copyText,
-  withValheimColorTag,
+  withValheimTextTags,
 } from "@/features/sign-builder/clipboard"
 import { EmojiCard } from "@/features/sign-builder/components/EmojiCard"
 import { ColorPicker } from "@/features/sign-builder/components/ColorPicker"
+import { SizePicker } from "@/features/sign-builder/components/SizePicker"
 
 type EmojiPickerProps = {
   onInsertEmoji: (emoji: string) => void
@@ -20,6 +21,8 @@ type EmojiPickerProps = {
   composition: string
   selectedColor: string
   onSelectedColorChange: (color: string) => void
+  selectedSize: number
+  onSelectedSizeChange: (size: number) => void
 }
 
 export function EmojiPicker({
@@ -28,6 +31,8 @@ export function EmojiPicker({
   composition,
   selectedColor,
   onSelectedColorChange,
+  selectedSize,
+  onSelectedSizeChange,
 }: EmojiPickerProps) {
   const searchId = useId()
   const stickySearchId = useId()
@@ -86,7 +91,7 @@ export function EmojiPicker({
   }, [clearConfirmationOpen])
 
   async function handleCopyEmoji(emoji: string) {
-    const text = withValheimColorTag(emoji, activeColor)
+    const text = withValheimTextTags(emoji, activeColor, selectedSize)
     const copied = await copyText(text)
 
     if (copied) {
@@ -108,7 +113,7 @@ export function EmojiPicker({
     }
 
     const copied = await copyText(
-      withValheimColorTag(composition, activeColor),
+      withValheimTextTags(composition, activeColor, selectedSize),
     )
     if (copied) {
       toast.success("SIGN TEXT COPIED")
@@ -131,6 +136,10 @@ export function EmojiPicker({
       <ColorPicker
         selectedColor={selectedColor}
         onSelectedColorChange={onSelectedColorChange}
+      />
+      <SizePicker
+        selectedSize={selectedSize}
+        onSelectedSizeChange={onSelectedSizeChange}
       />
 
       <div className="flex flex-wrap items-center gap-3">
@@ -285,11 +294,16 @@ export function EmojiPicker({
             />
           </div>
 
-          <div className="col-span-2 min-w-0 sm:col-span-1">
+          <div className="col-span-2 min-w-0 space-y-1 sm:col-span-1">
             <ColorPicker
               compact
               selectedColor={selectedColor}
               onSelectedColorChange={onSelectedColorChange}
+            />
+            <SizePicker
+              compact
+              selectedSize={selectedSize}
+              onSelectedSizeChange={onSelectedSizeChange}
             />
           </div>
 

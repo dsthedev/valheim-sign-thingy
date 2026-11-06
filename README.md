@@ -8,12 +8,12 @@ A React, TypeScript, Vite, and shadcn/ui app for composing and copying text, sym
 
 - Search 1,922 emoji catalog entries by name, emoji character, keywords, or aliases. Search ignores case and diacritics.
 - Favorite emojis, persist favorites in local storage, filter to favorites, and show favorites first.
-- Choose from ten colors when copying an individual emoji. The copied value uses Valheim's `<color=#hex>emoji` tag format.
-- Compose editable multiline text, insert catalog emojis at the cursor or over a selection, and copy the full composition.
+- Choose from ten colors and a text size from 4 to 24 when copying an individual emoji or composition. Copied text begins with `<color=#hex><size=n>` before the text.
+- Compose editable multiline text, insert catalog emojis at the cursor or over a selection, and copy the full composition with the selected color and size tags.
 - Fall back to a temporary textarea when the Clipboard API is unavailable, with success or failure feedback.
 - View large emoji glyphs in the catalog and composer; catalog cards have a subtle hover scale.
 
-The selected color applies to individual emoji copies. Composition is copied as entered, including line breaks. Verify multiline and color-tag rendering in Valheim before relying on how signs display them.
+The selected color and size apply to copied emoji and composition text. Composition line breaks are preserved. Verify multiline and color/size-tag rendering in Valheim before relying on how signs display them.
 
 ## Getting started
 
@@ -35,7 +35,7 @@ The build script includes TypeScript project compilation. No test script is curr
 
 ## Project structure
 
-- `src/features/sign-builder/data.ts` contains the typed color and emoji catalog.
+- `src/features/sign-builder/data.ts` contains the typed colors, size bounds/default, and emoji catalog.
 - `src/features/sign-builder/search.ts`, `use-favorites.ts`, and `clipboard.ts` contain search, favorites persistence, and clipboard behavior.
 - `src/features/sign-builder/components/` contains the composer, picker, and reusable emoji card.
 - `src/components/ui/` contains shadcn-style UI primitives.

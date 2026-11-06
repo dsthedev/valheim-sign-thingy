@@ -12,7 +12,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { toast } from "@/components/ui/toast"
 import {
     copyText,
-    withValheimColorTag,
+    withValheimTextTags,
 } from "@/features/sign-builder/clipboard"
 
 function getWrappedTextHeight(textarea: HTMLTextAreaElement, value: string) {
@@ -54,6 +54,7 @@ type ComposerProps = {
     value: string
     onValueChange: (value: string) => void
     textColor: string
+    textSize: number
     ref?: Ref<ComposerHandle>
 }
 
@@ -65,6 +66,7 @@ export function Composer({
     value,
     onValueChange,
     textColor,
+    textSize,
     ref,
 }: ComposerProps) {
     const inputId = useId()
@@ -140,7 +142,9 @@ export function Composer({
             return
         }
 
-        const copied = await copyText(withValheimColorTag(value, textColor))
+        const copied = await copyText(
+            withValheimTextTags(value, textColor, textSize),
+        )
         if (copied) {
             toast.success("SIGN TEXT COPIED")
         } else {

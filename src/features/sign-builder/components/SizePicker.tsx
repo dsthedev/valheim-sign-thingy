@@ -1,0 +1,48 @@
+import { useId } from "react"
+
+import { SIGN_SIZE_MAX, SIGN_SIZE_MIN } from "@/features/sign-builder/data"
+
+type SizePickerProps = {
+  selectedSize: number
+  onSelectedSizeChange: (size: number) => void
+  compact?: boolean
+}
+
+export function SizePicker({
+  selectedSize,
+  onSelectedSizeChange,
+  compact = false,
+}: SizePickerProps) {
+  const inputId = useId()
+  const sizes = Array.from(
+    { length: SIGN_SIZE_MAX - SIGN_SIZE_MIN + 1 },
+    (_, index) => SIGN_SIZE_MIN + index,
+  )
+
+  return (
+    <div className={`flex items-center gap-2 ${compact ? "py-1" : ""}`}>
+      <label
+        htmlFor={inputId}
+        className={
+          compact ? "text-xs text-muted-foreground" : "text-sm font-medium"
+        }
+      >
+        Sign text size
+      </label>
+      <select
+        id={inputId}
+        value={selectedSize}
+        onChange={(event) =>
+          onSelectedSizeChange(Number(event.currentTarget.value))
+        }
+        className="h-8 border border-input bg-background px-2 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring/50"
+      >
+        {sizes.map((size) => (
+          <option key={size} value={size}>
+            {size}
+          </option>
+        ))}
+      </select>
+    </div>
+  )
+}
