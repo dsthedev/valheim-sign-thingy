@@ -133,20 +133,19 @@ export function EmojiPicker({
 
   return (
     <section className="space-y-4" aria-label="Emoji catalog">
-      <ColorPicker
-        selectedColor={selectedColor}
-        onSelectedColorChange={onSelectedColorChange}
-      />
-      <SizePicker
-        selectedSize={selectedSize}
-        onSelectedSizeChange={onSelectedSizeChange}
-      />
-
-      <div className="flex flex-wrap items-center gap-3">
-        <label htmlFor={searchId} className="sr-only">
-          Search emojis
-        </label>
-        <div className="relative min-w-48 flex-1">
+      <div className="grid grid-cols-1 items-center gap-2 md:grid-cols-2 lg:grid-cols-4">
+        <SizePicker
+          selectedSize={selectedSize}
+          onSelectedSizeChange={onSelectedSizeChange}
+        />
+        <ColorPicker
+          selectedColor={selectedColor}
+          onSelectedColorChange={onSelectedColorChange}
+        />
+        <div className="relative min-w-0">
+          <label htmlFor={searchId} className="sr-only">
+            Search emojis
+          </label>
           <Search
             aria-hidden="true"
             className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
@@ -157,7 +156,7 @@ export function EmojiPicker({
             value={query}
             onChange={(event) => setQuery(event.currentTarget.value)}
             placeholder="Search emojis..."
-            className="pl-9 pr-9"
+            className="h-8 pl-9 pr-9"
           />
           {query && (
             <Button
@@ -176,6 +175,7 @@ export function EmojiPicker({
         <Button
           type="button"
           variant={favoritesOnly ? "secondary" : "outline"}
+          className="w-full justify-start"
           aria-pressed={favoritesOnly}
           onClick={() => setFavoritesOnly((current) => !current)}
         >
@@ -270,7 +270,7 @@ export function EmojiPicker({
       </div>
 
       {stickyVisible && (
-        <div className="fixed inset-x-2 bottom-2 z-50 mx-auto grid max-w-5xl grid-cols-[6rem_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-2 border border-border bg-background/95 p-2 shadow-lg backdrop-blur sm:flex sm:gap-3">
+        <div className="fixed inset-x-2 bottom-2 z-50 mx-auto flex max-w-5xl flex-wrap items-center gap-2 border border-border bg-background/95 p-2 shadow-lg backdrop-blur lg:flex-nowrap lg:gap-3">
           <div
             className="relative isolate flex aspect-[2/1] w-24 shrink-0 items-center justify-center overflow-hidden bg-sky-400"
             role="img"
@@ -294,62 +294,64 @@ export function EmojiPicker({
             />
           </div>
 
-          <div className="col-span-2 min-w-0 space-y-1 sm:col-span-1">
-            <ColorPicker
-              compact
-              selectedColor={selectedColor}
-              onSelectedColorChange={onSelectedColorChange}
-            />
+          <div className="grid w-full min-w-0 grid-cols-1 gap-2 md:flex-1 md:grid-cols-2 lg:grid-cols-4">
             <SizePicker
               compact
               selectedSize={selectedSize}
               onSelectedSizeChange={onSelectedSizeChange}
             />
-          </div>
-
-          <div className="relative col-span-2 min-w-0 sm:col-span-1 sm:flex-1">
-            <label htmlFor={stickySearchId} className="sr-only">
-              Search emojis
-            </label>
-            <Search
-              aria-hidden="true"
-              className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
+            <ColorPicker
+              compact
+              selectedColor={selectedColor}
+              onSelectedColorChange={onSelectedColorChange}
             />
-            <Input
-              id={stickySearchId}
-              type="search"
-              value={query}
-              onChange={(event) => setQuery(event.currentTarget.value)}
-              placeholder="Search emojis..."
-              className="h-8 pl-8 pr-8"
-            />
-            {query && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-xs"
-                title="Clear search"
-                aria-label="Clear search"
-                onClick={() => setQuery("")}
-                className="absolute top-1/2 right-1 -translate-y-1/2"
-              >
-                <X aria-hidden="true" />
-              </Button>
-            )}
-          </div>
-
-          <div className="flex shrink-0 items-center gap-0.5">
+            <div className="relative min-w-0">
+              <label htmlFor={stickySearchId} className="sr-only">
+                Search emojis
+              </label>
+              <Search
+                aria-hidden="true"
+                className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
+              />
+              <Input
+                id={stickySearchId}
+                type="search"
+                value={query}
+                onChange={(event) => setQuery(event.currentTarget.value)}
+                placeholder="Search emojis..."
+                className="h-8 pl-8 pr-8"
+              />
+              {query && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  title="Clear search"
+                  aria-label="Clear search"
+                  onClick={() => setQuery("")}
+                  className="absolute top-1/2 right-1 -translate-y-1/2"
+                >
+                  <X aria-hidden="true" />
+                </Button>
+              )}
+            </div>
             <Button
               type="button"
-              variant={favoritesOnly ? "secondary" : "ghost"}
-              size="icon"
+              variant={favoritesOnly ? "secondary" : "outline"}
+              className="w-full justify-start"
               title={favoritesOnly ? "Show all emojis" : "Show favorites only"}
-              aria-label={favoritesOnly ? "Show all emojis" : "Show favorites only"}
+              aria-label={
+                favoritesOnly ? "Show all emojis" : "Show favorites only"
+              }
               aria-pressed={favoritesOnly}
               onClick={() => setFavoritesOnly((current) => !current)}
             >
               <Star aria-hidden="true" fill={favoritesOnly ? "currentColor" : "none"} />
+              Favorites
             </Button>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-0.5">
             <Button
               type="button"
               variant="ghost"
