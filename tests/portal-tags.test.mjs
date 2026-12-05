@@ -10,10 +10,10 @@ const javascript = ts.transpileModule(source, {
 const { createPortalMasterList, formatPortalTags, getPortalPreviewFontSize, mergePortalTags, parsePortalMasterList, parsePortalTags, parseStoredPortalLists, parseStoredPortalTags, restorePortalLists, withPortalAlignment } = await import(
   `data:text/javascript;base64,${Buffer.from(javascript).toString("base64")}`
 )
-const parse = (input) => parsePortalTags(input, 2, 64)
+const parse = (input) => parsePortalTags(input, 1, 64)
 
 test("imports tagged sign text with literal and physical line breaks", () => {
-  assert.deepEqual(parse("<color=#fff><size=4>draven: silver\\n\n  draven2: moder\\n\n  draven3: ?\\n"), {
+  assert.deepEqual(parse("<color=#fff><size=4>silver:\\n\n  draven\\n\n  moder:\\n\n  draven2\\n\n  ?:\\n\n  draven3\\n"), {
     ok: true,
     color: "fff",
     labelColor: null,
@@ -30,40 +30,40 @@ test("imports tagged sign text with literal and physical line breaks", () => {
 test("serializes rows as literal newline separators and round-trips", () => {
   const entries = [{ tag: "draven", label: "silver" }, { tag: "other", label: "a: b" }]
   const formatted = formatPortalTags(entries)
-  assert.equal(formatted, "draven: <color=#888>silver</color>\\nother: <color=#888>a: b</color>")
+  assert.equal(formatted, "<color=#888>silver</color>:\\ndraven\\n<color=#888>a: b</color>:\\nother")
   assert.deepEqual(parse(`<color=#ffffff><size=2>${formatted}`), {
     ok: true, color: "ffffff", labelColor: "888", size: 2, alignment: "center", entries,
   })
 })
 
-test("extra spacing puts labels on the next line and one blank line between entries", () => {
+test("extra spacing adds one blank line between label-first entries", () => {
   const entries = [{ tag: "draven", label: "silver: ore" }, { tag: "other", label: "" }]
   const formatted = formatPortalTags(entries, true)
-  assert.equal(formatted, "draven:\\n<color=#888>silver: ore</color>\\n\\nother:\\n<color=#888></color>")
-  assert.deepEqual(parsePortalTags(`<color=#fff><size=2>${formatted}`, 2, 64, true), {
+  assert.equal(formatted, "<color=#888>silver: ore</color>:\\ndraven\\n\\n<color=#888></color>:\\nother")
+  assert.deepEqual(parse(`<color=#fff><size=2>${formatted}`), {
     ok: true, color: "fff", labelColor: "888", size: 2, alignment: "center", entries,
   })
-  assert.deepEqual(parsePortalTags("draven:\nsilver\n\nother:\nmoder", 2, 64, true), {
+  assert.deepEqual(parse("silver:\ndraven\n\nmoder:\nother"), {
     ok: true, color: null, labelColor: null, size: null, alignment: "center",
     entries: [{ tag: "draven", label: "silver" }, { tag: "other", label: "moder" }],
   })
-  assert.equal(parsePortalTags("draven:\\nsilver\\nother:\\nmoder", 2, 64, true).ok, false)
-  assert.equal(parsePortalTags("draven:\\n<b>silver</b>", 2, 64, true).ok, false)
+  assert.equal(parse("silver:\\ndraven\\n\\n\\nmoder:\\nother").ok, false)
+  assert.equal(parse("<b>silver</b>:\\ndraven").ok, false)
 })
 
 test("imports label colors and rejects conflicting or malformed formatting", () => {
-  assert.deepEqual(parse("<color=#833><align=left>draven: <color=#BBB>silver</color>\\nother: plain"), {
+  assert.deepEqual(parse("<color=#833><align=left><color=#BBB>silver</color>:\\ndraven\\nplain:\\nother"), {
     ok: true, color: "833", labelColor: "BBB", size: null, alignment: "left",
     entries: [{ tag: "draven", label: "silver" }, { tag: "other", label: "plain" }],
   })
-  assert.equal(parse("draven: <color=#fff>silver</color>\\nother: <color=#888>ore</color>").ok, false)
-  assert.equal(parse("draven: <color=#fff>silver</color>\\nother: <color=#FFFFFF>ore</color>").ok, true)
-  assert.equal(parse("draven: <color=#bbb>silver").ok, false)
-  assert.equal(formatPortalTags([{ tag: "draven", label: "silver" }], false, "DB7"), "draven: <color=#DB7>silver</color>")
+  assert.equal(parse("<color=#fff>silver</color>:\\ndraven\\n<color=#888>ore</color>:\\nother").ok, false)
+  assert.equal(parse("<color=#fff>silver</color>:\\ndraven\\n<color=#FFFFFF>ore</color>:\\nother").ok, true)
+  assert.equal(parse("<color=#bbb>silver</wrong>:\\ndraven").ok, false)
+  assert.equal(formatPortalTags([{ tag: "draven", label: "silver" }], false, "DB7"), "<color=#DB7>silver</color>:\\ndraven")
 })
 
 test("alignment tags round-trip and center omits the tag", () => {
-  const text = "draven: silver"
+  const text = "silver:\\ndraven"
   assert.equal(withPortalAlignment(text, "center"), text)
   for (const alignment of ["left", "right"]) {
     const formatted = withPortalAlignment(text, alignment)
@@ -73,24 +73,24 @@ test("alignment tags round-trip and center omits the tag", () => {
       entries: [{ tag: "draven", label: "silver" }],
     })
   }
-  assert.equal(parse("<align=center>draven: silver").alignment, "center")
-  assert.equal(parse("<align=invalid>draven: silver").ok, false)
-  assert.equal(parsePortalTags("<align=right>draven:\\nsilver", 2, 64, true).alignment, "right")
+  assert.equal(parse("<align=center>silver:\\ndraven").alignment, "center")
+  assert.equal(parse("<align=invalid>silver:\\ndraven").ok, false)
+  assert.equal(parse("<align=right>silver:\\ndraven").alignment, "right")
 })
 
 test("rejects unsupported formatting, malformed rows and out-of-range sizes", () => {
   for (const text of [
-    "<color=red>draven: silver",
-    "<color=#fff><size=65>draven: silver",
-    "<color=#fff><size=1>draven: silver",
-    "draven: <b>silver</b>",
-    "draven: silver\\nbad row",
-    "draven: silver\\n\\nother: label",
+    "<color=red>silver:\\ndraven",
+    "<color=#fff><size=65>silver:\\ndraven",
+    "<color=#fff><size=0>silver:\\ndraven",
+    "<b>silver</b>:\\ndraven",
+    "silver:\\ndraven\\nbad row",
+    "draven: silver",
   ]) assert.equal(parse(text).ok, false, text)
 })
 
 test("ignores blank rows but rejects unrepresentable or missing tags", () => {
-  assert.equal(formatPortalTags([{ tag: "", label: "" }, { tag: "draven", label: "silver" }]), "draven: <color=#888>silver</color>")
+  assert.equal(formatPortalTags([{ tag: "", label: "" }, { tag: "draven", label: "silver" }]), "<color=#888>silver</color>:\\ndraven")
   for (const entries of [
     [{ tag: "", label: "silver" }],
     [{ tag: "dra:ven", label: "silver" }],
@@ -143,6 +143,7 @@ test("master JSON combines all entries without discarding duplicates or unfinish
     { entries: [{ tag: "base", label: "second" }] },
   ]
   const master = createPortalMasterList(lists)
+  assert.deepEqual(Object.keys(master.entries[0]), ["label", "tag"])
   assert.deepEqual(parsePortalMasterList(JSON.stringify(master)), [
     { tag: "base", label: "first" },
     { tag: "", label: "unfinished" },

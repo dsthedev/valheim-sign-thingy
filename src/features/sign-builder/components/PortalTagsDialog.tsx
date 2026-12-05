@@ -100,7 +100,7 @@ export function PortalTagsDialog({ open, onOpenChange }: PortalTagsDialogProps) 
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(lists.map((list) => ({
         name: list.name,
-        entries: list.rows.map(({ tag, label }) => ({ tag, label })),
+        entries: list.rows.map(({ label, tag }) => ({ label, tag })),
         color: list.color,
         labelColor: list.labelColor,
         size: list.size,
@@ -248,7 +248,7 @@ export function PortalTagsDialog({ open, onOpenChange }: PortalTagsDialogProps) 
   }
 
   function handleImport(text: string, automatic: boolean) {
-    const result = parsePortalTags(text, PORTAL_SIZE_MIN, Math.max(SIGN_SIZE_MAX, LEGACY_PORTAL_SIZE_MAX), extraSpacing)
+    const result = parsePortalTags(text, PORTAL_SIZE_MIN, Math.max(SIGN_SIZE_MAX, LEGACY_PORTAL_SIZE_MAX))
     if (!result.ok) {
       setImportError(result.error)
       return
@@ -298,7 +298,7 @@ export function PortalTagsDialog({ open, onOpenChange }: PortalTagsDialogProps) 
                 Portal Tags <Pencil aria-hidden="true" className="size-4" />
               </Dialog.Title>
               <Dialog.Description className="mt-1 text-sm text-muted-foreground">
-                Manage portal tag: label entries, then copy them into your ComfySigns sign input.
+                Manage label and portal tag entries, then copy them into your ComfySigns sign input.
               </Dialog.Description>
             </div>
             <Dialog.Close render={<Button type="button" variant="ghost" size="icon" aria-label="Close portal tags" />}>
@@ -394,13 +394,13 @@ export function PortalTagsDialog({ open, onOpenChange }: PortalTagsDialogProps) 
                       <section aria-label="Portal tag entries" className="space-y-2">
                         {rows.map((row, index) => (
                           <div key={row.id} className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
-                            <label className="flex h-9 min-w-40 flex-1 items-stretch border border-input focus-within:border-ring focus-within:ring-1 focus-within:ring-ring/50">
-                              <span className="flex shrink-0 items-center border-r border-input bg-muted px-2 text-xs text-muted-foreground">Portal tag {index + 1}</span>
-                              <Input value={row.tag} onChange={(event) => updateRow(row.id, "tag", event.currentTarget.value)} placeholder="draven" className="h-full border-0 normal-case focus-visible:ring-0" />
-                            </label>
                             <label className="flex h-9 min-w-36 flex-1 items-stretch border border-input focus-within:border-ring focus-within:ring-1 focus-within:ring-ring/50">
                               <span className="flex shrink-0 items-center border-r border-input bg-muted px-2 text-xs text-muted-foreground">Label {index + 1}</span>
                               <Input value={row.label} onChange={(event) => updateRow(row.id, "label", event.currentTarget.value)} placeholder="silver" className="h-full border-0 normal-case focus-visible:ring-0" />
+                            </label>
+                            <label className="flex h-9 min-w-40 flex-1 items-stretch border border-input focus-within:border-ring focus-within:ring-1 focus-within:ring-ring/50">
+                              <span className="flex shrink-0 items-center border-r border-input bg-muted px-2 text-xs text-muted-foreground">Portal tag {index + 1}</span>
+                              <Input value={row.tag} onChange={(event) => updateRow(row.id, "tag", event.currentTarget.value)} placeholder="draven" className="h-full border-0 normal-case focus-visible:ring-0" />
                             </label>
                             <div className="flex">
                               <Button type="button" variant="ghost" size="icon" aria-label={`Move row ${index + 1} up`} disabled={index === 0} onClick={() => moveRow(index, -1)}><ArrowUp aria-hidden="true" /></Button>
@@ -437,13 +437,13 @@ export function PortalTagsDialog({ open, onOpenChange }: PortalTagsDialogProps) 
                         </summary>
                         <div className="space-y-2 border-t border-border p-3">
                           <label htmlFor={importId} className="sr-only">Import existing sign text</label>
-                          <p className="text-xs text-muted-foreground">Set Extra spacing newlines to match the format of the text being imported.</p>
+                          <p className="text-xs text-muted-foreground">Put each label and colon on one line, followed by its portal tag on the next. Older tag-first text must be reordered before importing.</p>
                           <Textarea id={importId} value={importText} onChange={(event) => {
                             const text = event.currentTarget.value
                             setImportText(text)
                             if (automaticImport) handleImport(text, true)
                             else setImportError("")
-                          }} placeholder={"<color=#fff><size=4>draven: silver\\ndraven2: moder"} className="min-h-20 normal-case" aria-invalid={!!importError} aria-describedby={importError ? `${importId}-error` : undefined} />
+                          }} placeholder={"<color=#fff><size=4>silver:\\ndraven\\nmoder:\\ndraven2"} className="min-h-20 normal-case" aria-invalid={!!importError} aria-describedby={importError ? `${importId}-error` : undefined} />
                           {importError && <p id={`${importId}-error`} role="alert" className="text-sm text-destructive">{importError} Current entries were not changed.</p>}
                           <div className="flex flex-wrap gap-2">
                             <Button type="button" variant="outline" onClick={() => handleImport(importText, false)}>Replace entries with imported text</Button>
@@ -480,8 +480,8 @@ export function PortalTagsDialog({ open, onOpenChange }: PortalTagsDialogProps) 
                                     {rows.filter((row) => row.tag.trim() || row.label.trim()).map((row, index) => (
                                       <Fragment key={row.id}>
                                         {index > 0 && (extraSpacing ? "\n\n" : "\n")}
-                                        {`${row.tag.trim()}:${extraSpacing ? "\n" : " "}`}
                                         <span style={{ color: `#${labelColor}` }}>{row.label.trim()}</span>
+                                        {`:\n${row.tag.trim()}`}
                                       </Fragment>
                                     ))}
                                   </div>
@@ -551,7 +551,7 @@ export function PortalTagsDialog({ open, onOpenChange }: PortalTagsDialogProps) 
                   Add these entries and update matching tags, or replace the entire list. Replacing all removes your existing entries.
                 </Dialog.Description>
                 <ul className="space-y-1 text-sm">
-                  {COMMON_ENTRIES.map(({ tag, label }) => <li key={tag}>{tag}: {label}</li>)}
+                  {COMMON_ENTRIES.map(({ tag, label }) => <li key={tag}>{label}: {tag}</li>)}
                 </ul>
                 <p className="text-xs text-muted-foreground">Matching ignores case and surrounding spaces. All matching entries will have their labels replaced.</p>
                 <div className="flex flex-wrap justify-end gap-2">

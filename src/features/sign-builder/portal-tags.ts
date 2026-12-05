@@ -73,7 +73,7 @@ export function createPortalMasterList(lists: { entries: PortalTagEntry[] }[]) {
   return {
     format: "valheim-portal-tags",
     version: 1,
-    entries: lists.flatMap((list) => list.entries.map(({ tag, label }) => ({ tag, label }))),
+    entries: lists.flatMap((list) => list.entries.map(({ label, tag }) => ({ label, tag }))),
   }
 }
 
@@ -154,7 +154,6 @@ export function parsePortalTags(
   input: string,
   minSize: number,
   maxSize: number,
-  extraSpacing = false,
 ): PortalTagImport {
   let text = input.trim()
   let color: string | null = null
@@ -173,7 +172,8 @@ export function parsePortalTags(
   }
 
   const colorMatch = text.match(/^<color=#([0-9a-f]{3}|[0-9a-f]{6})>/i)
-  if (colorMatch) {
+  const startsWithColoredLabel = /^<color=#[0-9a-f]{3}(?:[0-9a-f]{3})?>[^<>]*<\/color>\s*:/i.test(text)
+  if (colorMatch && !startsWithColoredLabel) {
     color = colorMatch[1]
     text = text.slice(colorMatch[0].length)
   }
@@ -193,42 +193,29 @@ export function parsePortalTags(
   }
 
   const lines = text.split(/\\n(?:\r?\n)?|\r?\n/)
-  if (extraSpacing) {
-    const entries: PortalTagEntry[] = []
-    let index = 0
-    while (index < lines.length) {
-      const header = lines[index++].trim().match(/^([^:<>]+):$/)
-      if (!header || !header[1].trim()) {
-        return { ok: false, error: "Each spaced entry must start with a portal tag followed by a colon." }
-      }
-      const label = parsePortalLabel(lines[index++] ?? "")
-      if (label === null) {
-        return { ok: false, error: "Labels cannot contain additional formatting." }
-      }
-      if (!recordLabelColor(label.color)) return { ok: false, error: "Labels must use the same color." }
-      entries.push({ tag: header[1].trim(), label: label.text })
-      if (index >= lines.length) break
-      if (lines[index++].trim()) {
-        return { ok: false, error: "Spaced entries must have one blank line between them." }
-      }
-      if (lines.slice(index).every((line) => !line.trim())) break
-    }
-    return { ok: true, entries, color, labelColor, size, alignment }
-  }
   while (lines.length && !lines[lines.length - 1].trim()) lines.pop()
   if (!lines.length) return { ok: false, error: "Enter at least one portal tag and label." }
 
   const entries: PortalTagEntry[] = []
-  for (const line of lines) {
-    const separator = line.indexOf(":")
-    if (separator < 1) {
-      return { ok: false, error: "Each line must be a portal tag: label without additional formatting." }
+  let index = 0
+  while (index < lines.length) {
+    if (!lines[index].trim()) {
+      if (!entries.length || (index + 1 < lines.length && !lines[index + 1].trim())) {
+        return { ok: false, error: "Use at most one blank line between entries." }
+      }
+      index++
+      continue
     }
-    const tag = line.slice(0, separator).trim()
-    const label = parsePortalLabel(line.slice(separator + 1))
+    const line = lines[index++].trim()
+    if (!line.endsWith(":")) {
+      return { ok: false, error: "Each entry must start with a label and colon, followed by the portal tag on the next line." }
+    }
+    const label = parsePortalLabel(line.slice(0, -1))
+    const tag = (lines[index++] ?? "").trim()
     if (!tag || /[<>]/.test(tag) || label === null) {
-      return { ok: false, error: "Each line must be a portal tag: label without additional formatting." }
+      return { ok: false, error: "Each label must be followed by a portal tag without additional formatting." }
     }
+    if (tag.includes(":")) return { ok: false, error: "Portal tags cannot contain colons." }
     if (!recordLabelColor(label.color)) return { ok: false, error: "Labels must use the same color." }
     entries.push({ tag, label: label.text })
   }
@@ -246,9 +233,7 @@ export function formatPortalTags(entries: PortalTagEntry[], extraSpacing = false
   return populated
     .map(({ tag, label }) => {
       const coloredLabel = `<color=#${labelColor}>${label.trim()}</color>`
-      return extraSpacing
-        ? `${tag.trim()}:\\n${coloredLabel}`
-        : `${tag.trim()}: ${coloredLabel}`
+      return `${coloredLabel}:\\n${tag.trim()}`
     })
     .join(extraSpacing ? "\\n\\n" : "\\n")
 }
