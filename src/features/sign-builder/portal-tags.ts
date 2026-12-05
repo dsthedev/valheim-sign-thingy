@@ -13,6 +13,7 @@ export type StoredPortalList = {
   name: string
   entries: PortalTagEntry[]
   color: string
+  labelColor: string
   size: number | null
   alignment: PortalAlignment
   extraSpacing: boolean
@@ -22,11 +23,11 @@ export const MAX_PORTAL_LISTS = 4
 export const PORTAL_LABEL_COLOR = "#888"
 
 export function defaultPortalList(entries: PortalTagEntry[] = [{ tag: "", label: "" }], name = "List 1"): StoredPortalList {
-  return { name, entries, color: "fff", size: 2, alignment: "center", extraSpacing: false }
+  return { name, entries, color: "fff", labelColor: PORTAL_LABEL_COLOR.slice(1), size: 2, alignment: "center", extraSpacing: false }
 }
 
 export type PortalTagImport =
-  | { ok: true; entries: PortalTagEntry[]; color: string | null; size: number | null; alignment: PortalAlignment }
+  | { ok: true; entries: PortalTagEntry[]; color: string | null; labelColor: string | null; size: number | null; alignment: PortalAlignment }
   | { ok: false; error: string }
 
 export function getPortalPreviewFontSize(size: number | null): number {
@@ -113,15 +114,17 @@ export function parseStoredPortalLists(
     const entries = parseEntries(list.entries)
     const name: unknown = list.name === undefined ? `List ${index + 1}` : list.name
     const alignment: unknown = list.alignment === undefined ? "center" : list.alignment
+    const labelColor: unknown = list.labelColor === undefined ? PORTAL_LABEL_COLOR.slice(1) : list.labelColor
     if (
       entries === null ||
       typeof name !== "string" || !name.trim() ||
       typeof list.color !== "string" || !/^(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(list.color) ||
+      typeof labelColor !== "string" || !/^(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(labelColor) ||
       !(list.size === null || (typeof list.size === "number" && Number.isInteger(list.size) && list.size >= minSize && list.size <= maxSize)) ||
       !isPortalAlignment(alignment) ||
       typeof list.extraSpacing !== "boolean"
     ) return null
-    lists.push({ name, entries, color: list.color, size: list.size, alignment, extraSpacing: list.extraSpacing })
+    lists.push({ name, entries, color: list.color, labelColor, size: list.size, alignment, extraSpacing: list.extraSpacing })
   }
   return lists
 }
@@ -138,11 +141,11 @@ export function restorePortalLists(
   return entries === null ? null : [defaultPortalList(entries)]
 }
 
-function parsePortalLabel(text: string): string | null {
+function parsePortalLabel(text: string): { text: string; color: string | null } | null {
   const label = text.trim()
-  const wrapped = label.match(/^<color=#bbb>([^<>]*)<\/color>$/i)
-  if (wrapped) return wrapped[1].trim()
-  return /[<>]/.test(label) ? null : label
+  const wrapped = label.match(/^<color=#([0-9a-f]{3}|[0-9a-f]{6})>([^<>]*)<\/color>$/i)
+  if (wrapped) return { text: wrapped[2].trim(), color: wrapped[1] }
+  return /[<>]/.test(label) ? null : { text: label, color: null }
 }
 
 export function parsePortalTags(
@@ -153,8 +156,19 @@ export function parsePortalTags(
 ): PortalTagImport {
   let text = input.trim()
   let color: string | null = null
+  let labelColor: string | null = null
   let size: number | null = null
   let alignment: PortalAlignment = "center"
+
+  function recordLabelColor(value: string | null): boolean {
+    if (value === null) return true
+    const expand = (hex: string) => hex.length === 3
+      ? [...hex.toLowerCase()].map((digit) => digit + digit).join("")
+      : hex.toLowerCase()
+    if (labelColor !== null && expand(labelColor) !== expand(value)) return false
+    labelColor = value
+    return true
+  }
 
   const colorMatch = text.match(/^<color=#([0-9a-f]{3}|[0-9a-f]{6})>/i)
   if (colorMatch) {
@@ -189,14 +203,15 @@ export function parsePortalTags(
       if (label === null) {
         return { ok: false, error: "Labels cannot contain additional formatting." }
       }
-      entries.push({ tag: header[1].trim(), label })
+      if (!recordLabelColor(label.color)) return { ok: false, error: "Labels must use the same color." }
+      entries.push({ tag: header[1].trim(), label: label.text })
       if (index >= lines.length) break
       if (lines[index++].trim()) {
         return { ok: false, error: "Spaced entries must have one blank line between them." }
       }
       if (lines.slice(index).every((line) => !line.trim())) break
     }
-    return { ok: true, entries, color, size, alignment }
+    return { ok: true, entries, color, labelColor, size, alignment }
   }
   while (lines.length && !lines[lines.length - 1].trim()) lines.pop()
   if (!lines.length) return { ok: false, error: "Enter at least one portal tag and label." }
@@ -212,12 +227,13 @@ export function parsePortalTags(
     if (!tag || /[<>]/.test(tag) || label === null) {
       return { ok: false, error: "Each line must be a portal tag: label without additional formatting." }
     }
-    entries.push({ tag, label })
+    if (!recordLabelColor(label.color)) return { ok: false, error: "Labels must use the same color." }
+    entries.push({ tag, label: label.text })
   }
-  return { ok: true, entries, color, size, alignment }
+  return { ok: true, entries, color, labelColor, size, alignment }
 }
 
-export function formatPortalTags(entries: PortalTagEntry[], extraSpacing = false): string | null {
+export function formatPortalTags(entries: PortalTagEntry[], extraSpacing = false, labelColor = PORTAL_LABEL_COLOR.slice(1)): string | null {
   const populated = entries.filter(({ tag, label }) => tag.trim() || label.trim())
   if (
     !populated.length ||
@@ -227,7 +243,7 @@ export function formatPortalTags(entries: PortalTagEntry[], extraSpacing = false
   ) return null
   return populated
     .map(({ tag, label }) => {
-      const coloredLabel = `<color=${PORTAL_LABEL_COLOR}>${label.trim()}</color>`
+      const coloredLabel = `<color=#${labelColor}>${label.trim()}</color>`
       return extraSpacing
         ? `${tag.trim()}:\\n${coloredLabel}`
         : `${tag.trim()}: ${coloredLabel}`

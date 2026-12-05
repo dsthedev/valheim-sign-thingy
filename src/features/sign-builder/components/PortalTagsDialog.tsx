@@ -18,6 +18,7 @@ type PortalList = {
   name: string
   rows: Row[]
   color: string
+  labelColor: string
   size: number | null
   alignment: PortalAlignment
   extraSpacing: boolean
@@ -54,6 +55,7 @@ function makePortalList(list: StoredPortalList, id: number): PortalList {
     name: list.name,
     rows: list.entries.map((entry, rowId) => ({ ...entry, id: rowId })),
     color: list.color,
+    labelColor: list.labelColor,
     size: list.size,
     alignment: list.alignment,
     extraSpacing: list.extraSpacing,
@@ -81,13 +83,15 @@ export function PortalTagsDialog({ open, onOpenChange }: PortalTagsDialogProps) 
   const nextId = useRef(Math.max(0, ...lists.map((list) => list.rows.length)))
   const nextListId = useRef(lists.length)
   const activeList = lists.find((list) => list.id === activeId) ?? lists[0]
-  const { rows, color, size, alignment, extraSpacing, importText, importError, automaticImport } = activeList
+  const { rows, color, labelColor, size, alignment, extraSpacing, importText, importError, automaticImport } = activeList
   const colorId = useId()
   const importId = useId()
   const previewId = useId()
   const options = [{ name: "White", hex: "fff" }, ...COLORS]
+  const labelOptions = [{ name: "Gray", hex: PORTAL_LABEL_COLOR.slice(1) }, { name: "Light gray", hex: "bbb" }, ...options]
+  const matchingLabelColor = labelOptions.find((option) => option.hex.toLowerCase() === labelColor.toLowerCase())
   const customColor = !options.some((option) => option.hex.toLowerCase() === color.toLowerCase())
-  const formatted = formatPortalTags(rows, extraSpacing)
+  const formatted = formatPortalTags(rows, extraSpacing, labelColor)
   const output = formatted === null ? "" : withValheimTextTags(withPortalAlignment(formatted, alignment), color, size)
 
   useEffect(() => {
@@ -97,6 +101,7 @@ export function PortalTagsDialog({ open, onOpenChange }: PortalTagsDialogProps) 
         name: list.name,
         entries: list.rows.map(({ tag, label }) => ({ tag, label })),
         color: list.color,
+        labelColor: list.labelColor,
         size: list.size,
         alignment: list.alignment,
         extraSpacing: list.extraSpacing,
@@ -119,6 +124,10 @@ export function PortalTagsDialog({ open, onOpenChange }: PortalTagsDialogProps) 
 
   function setColor(color: string) {
     updateActiveList((list) => ({ ...list, color }))
+  }
+
+  function setLabelColor(labelColor: string) {
+    updateActiveList((list) => ({ ...list, labelColor }))
   }
 
   function setSize(size: number | null) {
@@ -248,6 +257,10 @@ export function PortalTagsDialog({ open, onOpenChange }: PortalTagsDialogProps) 
       const matchingColor = options.find((option) => option.hex.toLowerCase() === result.color?.toLowerCase())
       setColor(matchingColor?.hex ?? result.color)
     }
+    if (result.labelColor !== null) {
+      const option = labelOptions.find((item) => item.hex.toLowerCase() === result.labelColor?.toLowerCase())
+      setLabelColor(option?.hex ?? result.labelColor)
+    }
     if (result.size !== null) setSize(result.size)
     setAlignment(result.alignment)
     setImportError("")
@@ -339,6 +352,18 @@ export function PortalTagsDialog({ open, onOpenChange }: PortalTagsDialogProps) 
                           </select>
                           <span aria-hidden="true" className="size-4 border border-foreground/30" style={{ backgroundColor: `#${color}` }} />
                         </div>
+                        <label className="flex items-center gap-2 text-sm font-medium">
+                          Label color
+                          <select
+                            value={matchingLabelColor?.hex ?? labelColor}
+                            onChange={(event) => setLabelColor(event.currentTarget.value)}
+                            className="h-8 border border-input bg-background px-2 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring/50"
+                          >
+                            {!matchingLabelColor && <option value={labelColor}>Custom #{labelColor}</option>}
+                            {labelOptions.map((option) => <option key={option.hex} value={option.hex}>{option.name}</option>)}
+                          </select>
+                          <span aria-hidden="true" className="size-4 border border-foreground/30" style={{ backgroundColor: `#${labelColor}` }} />
+                        </label>
                         <SizePicker selectedSize={size} onSelectedSizeChange={setSize} />
                         <label className="flex items-center gap-2 text-sm font-medium">
                           Alignment
@@ -455,7 +480,7 @@ export function PortalTagsDialog({ open, onOpenChange }: PortalTagsDialogProps) 
                                       <Fragment key={row.id}>
                                         {index > 0 && (extraSpacing ? "\n\n" : "\n")}
                                         {`${row.tag.trim()}:${extraSpacing ? "\n" : " "}`}
-                                        <span style={{ color: PORTAL_LABEL_COLOR }}>{row.label.trim()}</span>
+                                        <span style={{ color: `#${labelColor}` }}>{row.label.trim()}</span>
                                       </Fragment>
                                     ))}
                                   </div>
