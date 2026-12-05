@@ -1,5 +1,5 @@
 import { useRef, useState } from "react"
-import { Code2, Heart, Moon, Sun } from "lucide-react"
+import { Code2, Heart, Moon, Pencil, Sun } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { useTheme } from "@/components/theme-provider"
@@ -9,12 +9,14 @@ import {
   type ComposerHandle,
 } from "@/features/sign-builder/components/Composer"
 import { EmojiPicker } from "@/features/sign-builder/components/EmojiPicker"
+import { PortalTagsDialog } from "@/features/sign-builder/components/PortalTagsDialog"
 import { COLORS } from "@/features/sign-builder/data"
 
 export function App() {
   const [composition, setComposition] = useState("")
   const [selectedColor, setSelectedColor] = useState(COLORS[0].hex)
   const [selectedSize, setSelectedSize] = useState<number | null>(null)
+  const [portalTagsOpen, setPortalTagsOpen] = useState(false)
   const composerRef = useRef<ComposerHandle>(null)
   const { theme, setTheme } = useTheme()
   const isDark =
@@ -44,6 +46,11 @@ export function App() {
           <h1 className="norse-title text-center text-5xl leading-none text-white sm:text-7xl lg:text-8xl">
             Valheim Sign Thingy
           </h1>
+          <div className="mt-3 flex justify-center">
+            <Button type="button" variant="secondary" onClick={() => setPortalTagsOpen(true)}>
+              Portal Tag List <Pencil aria-hidden="true" />
+            </Button>
+          </div>
         </div>
       </header>
       <Composer
@@ -77,6 +84,9 @@ export function App() {
         <p className="hidden">
           By <a href="#">Author Name</a>
         </p>
+        <Button type="button" variant="ghost" onClick={() => setPortalTagsOpen(true)}>
+          Portal Tags <Pencil aria-hidden="true" />
+        </Button>
         <Button
           type="button"
           variant="ghost"
@@ -88,6 +98,7 @@ export function App() {
           {isDark ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
         </Button>
       </footer>
+      <PortalTagsDialog open={portalTagsOpen} onOpenChange={setPortalTagsOpen} />
     </div>
   )
 }

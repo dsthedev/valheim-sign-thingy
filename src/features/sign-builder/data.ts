@@ -28,8 +28,8 @@ export const COLORS: ColorOption[] = [
   { name: "Amber", hex: "D84" },
 ]
 
-export const SIGN_SIZE_MIN = 4
-export const SIGN_SIZE_MAX = 24
+export const SIGN_SIZE_MIN = 2
+export const SIGN_SIZE_MAX = 64
 
 export const EMOJIS: EmojiEntry[] = [
             { emoji: "😀", name: "grinning face", meta: {} },

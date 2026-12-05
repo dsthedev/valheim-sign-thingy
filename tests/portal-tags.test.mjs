@@ -1,0 +1,91 @@
+import assert from "node:assert/strict"
+import { readFile } from "node:fs/promises"
+import test from "node:test"
+import ts from "typescript"
+
+const source = await readFile(new URL("../src/features/sign-builder/portal-tags.ts", import.meta.url), "utf8")
+const javascript = ts.transpileModule(source, {
+  compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+}).outputText
+const { formatPortalTags, getPortalPreviewFontSize, mergePortalTags, parsePortalTags, parseStoredPortalTags } = await import(
+  `data:text/javascript;base64,${Buffer.from(javascript).toString("base64")}`
+)
+const parse = (input) => parsePortalTags(input, 2, 64)
+
+test("imports tagged sign text with literal and physical line breaks", () => {
+  assert.deepEqual(parse("<color=#fff><size=4>draven: silver\\n\n  draven2: moder\\n\n  draven3: ?\\n"), {
+    ok: true,
+    color: "fff",
+    size: 4,
+    entries: [
+      { tag: "draven", label: "silver" },
+      { tag: "draven2", label: "moder" },
+      { tag: "draven3", label: "?" },
+    ],
+  })
+})
+
+test("serializes rows as literal newline separators and round-trips", () => {
+  const entries = [{ tag: "draven", label: "silver" }, { tag: "other", label: "a: b" }]
+  const formatted = formatPortalTags(entries)
+  assert.equal(formatted, "draven: silver\\nother: a: b")
+  assert.deepEqual(parse(`<color=#ffffff><size=2>${formatted}`), {
+    ok: true, color: "ffffff", size: 2, entries,
+  })
+})
+
+test("rejects unsupported formatting, malformed rows and out-of-range sizes", () => {
+  for (const text of [
+    "<color=red>draven: silver",
+    "<color=#fff><size=65>draven: silver",
+    "<color=#fff><size=1>draven: silver",
+    "draven: <b>silver</b>",
+    "draven: silver\\nbad row",
+    "draven: silver\\n\\nother: label",
+  ]) assert.equal(parse(text).ok, false, text)
+})
+
+test("ignores blank rows but rejects unrepresentable or missing tags", () => {
+  assert.equal(formatPortalTags([{ tag: "", label: "" }, { tag: "draven", label: "silver" }]), "draven: silver")
+  for (const entries of [
+    [{ tag: "", label: "silver" }],
+    [{ tag: "dra:ven", label: "silver" }],
+    [{ tag: "draven", label: "line\\nbreak" }],
+    [{ tag: "draven", label: "<b>silver" }],
+  ]) assert.equal(formatPortalTags(entries), null)
+})
+
+test("restores saved rows including unfinished edits and rejects damaged storage", () => {
+  const entries = [{ tag: "draven", label: "silver" }, { tag: "", label: "unfinished" }]
+  assert.deepEqual(parseStoredPortalTags(JSON.stringify(entries)), entries)
+  assert.deepEqual(parseStoredPortalTags("[]"), [])
+  for (const stored of ["{", "{}", '[{"tag":"draven"}]', '[{"tag":1,"label":"x"}]']) {
+    assert.equal(parseStoredPortalTags(stored), null)
+  }
+})
+
+test("scales the approximate sign preview from size 2 in four-size steps", () => {
+  assert.equal(getPortalPreviewFontSize(2), 12)
+  assert.equal(getPortalPreviewFontSize(5), 12)
+  assert.equal(getPortalPreviewFontSize(6), 13)
+  assert.equal(getPortalPreviewFontSize(64), 27)
+  assert.equal(getPortalPreviewFontSize(null), 16)
+})
+
+test("merges presets, updating all matching tags without removing other entries", () => {
+  const entries = [
+    { tag: " CENTER ", label: "old" },
+    { tag: "custom", label: "keep" },
+    { tag: "center", label: "also old" },
+  ]
+  const presets = [
+    { tag: "center", label: "Sacrificial Stones" },
+    { tag: "base", label: "Base" },
+  ]
+  assert.deepEqual(mergePortalTags(entries, presets), [
+    { tag: " CENTER ", label: "Sacrificial Stones" },
+    { tag: "custom", label: "keep" },
+    { tag: "center", label: "Sacrificial Stones" },
+    { tag: "base", label: "Base" },
+  ])
+})
