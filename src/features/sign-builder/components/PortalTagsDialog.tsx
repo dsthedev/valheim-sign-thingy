@@ -1,7 +1,7 @@
 import { Dialog } from "@base-ui/react/dialog"
 import { Tabs } from "@base-ui/react/tabs"
 import { ArrowDown, ArrowUp, ChevronDown, Copy, Pencil, Plus, Trash2, X } from "lucide-react"
-import { useEffect, useId, useRef, useState, type SetStateAction } from "react"
+import { Fragment, useEffect, useId, useRef, useState, type SetStateAction } from "react"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -10,7 +10,7 @@ import { toast } from "@/components/ui/toast"
 import { copyText, withValheimTextTags } from "@/features/sign-builder/clipboard"
 import { SizePicker } from "@/features/sign-builder/components/SizePicker"
 import { COLORS, SIGN_SIZE_MAX, SIGN_SIZE_MIN } from "@/features/sign-builder/data"
-import { createPortalMasterList, defaultPortalList, formatPortalTags, getPortalPreviewFontSize, isPortalAlignment, MAX_PORTAL_LISTS, mergePortalTags, parsePortalMasterList, parsePortalTags, restorePortalLists, withPortalAlignment, type PortalAlignment, type PortalTagEntry, type StoredPortalList } from "@/features/sign-builder/portal-tags"
+import { createPortalMasterList, defaultPortalList, formatPortalTags, getPortalPreviewFontSize, isPortalAlignment, MAX_PORTAL_LISTS, mergePortalTags, parsePortalMasterList, parsePortalTags, PORTAL_LABEL_COLOR, restorePortalLists, withPortalAlignment, type PortalAlignment, type PortalTagEntry, type StoredPortalList } from "@/features/sign-builder/portal-tags"
 
 type Row = PortalTagEntry & { id: number }
 type PortalList = {
@@ -451,7 +451,13 @@ export function PortalTagsDialog({ open, onOpenChange }: PortalTagsDialogProps) 
                                     className="whitespace-pre-wrap break-words leading-tight normal-case"
                                     style={{ color: `#${color}`, fontSize: `${getPortalPreviewFontSize(size)}px`, textAlign: alignment }}
                                   >
-                                    {formatted.replace(/\\n/g, "\n")}
+                                    {rows.filter((row) => row.tag.trim() || row.label.trim()).map((row, index) => (
+                                      <Fragment key={row.id}>
+                                        {index > 0 && (extraSpacing ? "\n\n" : "\n")}
+                                        {`${row.tag.trim()}:${extraSpacing ? "\n" : " "}`}
+                                        <span style={{ color: PORTAL_LABEL_COLOR }}>{row.label.trim()}</span>
+                                      </Fragment>
+                                    ))}
                                   </div>
                                 ) : (
                                   <span className="text-sm text-white">Add a valid portal tag to preview the sign.</span>

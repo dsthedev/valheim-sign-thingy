@@ -29,7 +29,7 @@ test("imports tagged sign text with literal and physical line breaks", () => {
 test("serializes rows as literal newline separators and round-trips", () => {
   const entries = [{ tag: "draven", label: "silver" }, { tag: "other", label: "a: b" }]
   const formatted = formatPortalTags(entries)
-  assert.equal(formatted, "draven: silver\\nother: a: b")
+  assert.equal(formatted, "draven: <color=#bbb>silver</color>\\nother: <color=#bbb>a: b</color>")
   assert.deepEqual(parse(`<color=#ffffff><size=2>${formatted}`), {
     ok: true, color: "ffffff", size: 2, alignment: "center", entries,
   })
@@ -38,7 +38,7 @@ test("serializes rows as literal newline separators and round-trips", () => {
 test("extra spacing puts labels on the next line and one blank line between entries", () => {
   const entries = [{ tag: "draven", label: "silver: ore" }, { tag: "other", label: "" }]
   const formatted = formatPortalTags(entries, true)
-  assert.equal(formatted, "draven:\\nsilver: ore\\n\\nother:\\n")
+  assert.equal(formatted, "draven:\\n<color=#bbb>silver: ore</color>\\n\\nother:\\n<color=#bbb></color>")
   assert.deepEqual(parsePortalTags(`<color=#fff><size=2>${formatted}`, 2, 64, true), {
     ok: true, color: "fff", size: 2, alignment: "center", entries,
   })
@@ -48,6 +48,15 @@ test("extra spacing puts labels on the next line and one blank line between entr
   })
   assert.equal(parsePortalTags("draven:\\nsilver\\nother:\\nmoder", 2, 64, true).ok, false)
   assert.equal(parsePortalTags("draven:\\n<b>silver</b>", 2, 64, true).ok, false)
+})
+
+test("imports muted labels while rejecting other label formatting", () => {
+  assert.deepEqual(parse("<color=#833><align=left>draven: <color=#BBB>silver</color>\\nother: plain"), {
+    ok: true, color: "833", size: null, alignment: "left",
+    entries: [{ tag: "draven", label: "silver" }, { tag: "other", label: "plain" }],
+  })
+  assert.equal(parse("draven: <color=#fff>silver</color>").ok, false)
+  assert.equal(parse("draven: <color=#bbb>silver").ok, false)
 })
 
 test("alignment tags round-trip and center omits the tag", () => {
@@ -78,7 +87,7 @@ test("rejects unsupported formatting, malformed rows and out-of-range sizes", ()
 })
 
 test("ignores blank rows but rejects unrepresentable or missing tags", () => {
-  assert.equal(formatPortalTags([{ tag: "", label: "" }, { tag: "draven", label: "silver" }]), "draven: silver")
+  assert.equal(formatPortalTags([{ tag: "", label: "" }, { tag: "draven", label: "silver" }]), "draven: <color=#bbb>silver</color>")
   for (const entries of [
     [{ tag: "", label: "silver" }],
     [{ tag: "dra:ven", label: "silver" }],

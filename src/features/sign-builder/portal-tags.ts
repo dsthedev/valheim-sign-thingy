@@ -19,6 +19,7 @@ export type StoredPortalList = {
 }
 
 export const MAX_PORTAL_LISTS = 4
+export const PORTAL_LABEL_COLOR = "#bbb"
 
 export function defaultPortalList(entries: PortalTagEntry[] = [{ tag: "", label: "" }], name = "List 1"): StoredPortalList {
   return { name, entries, color: "fff", size: 2, alignment: "center", extraSpacing: false }
@@ -137,6 +138,13 @@ export function restorePortalLists(
   return entries === null ? null : [defaultPortalList(entries)]
 }
 
+function parsePortalLabel(text: string): string | null {
+  const label = text.trim()
+  const wrapped = label.match(/^<color=#bbb>([^<>]*)<\/color>$/i)
+  if (wrapped) return wrapped[1].trim()
+  return /[<>]/.test(label) ? null : label
+}
+
 export function parsePortalTags(
   input: string,
   minSize: number,
@@ -177,8 +185,8 @@ export function parsePortalTags(
       if (!header || !header[1].trim()) {
         return { ok: false, error: "Each spaced entry must start with a portal tag followed by a colon." }
       }
-      const label = (lines[index++] ?? "").trim()
-      if (/[<>]/.test(label)) {
+      const label = parsePortalLabel(lines[index++] ?? "")
+      if (label === null) {
         return { ok: false, error: "Labels cannot contain additional formatting." }
       }
       entries.push({ tag: header[1].trim(), label })
@@ -196,12 +204,14 @@ export function parsePortalTags(
   const entries: PortalTagEntry[] = []
   for (const line of lines) {
     const separator = line.indexOf(":")
-    if (separator < 1 || /[<>]/.test(line)) {
+    if (separator < 1) {
       return { ok: false, error: "Each line must be a portal tag: label without additional formatting." }
     }
     const tag = line.slice(0, separator).trim()
-    const label = line.slice(separator + 1).trim()
-    if (!tag) return { ok: false, error: "Portal tags cannot be empty." }
+    const label = parsePortalLabel(line.slice(separator + 1))
+    if (!tag || /[<>]/.test(tag) || label === null) {
+      return { ok: false, error: "Each line must be a portal tag: label without additional formatting." }
+    }
     entries.push({ tag, label })
   }
   return { ok: true, entries, color, size, alignment }
@@ -216,9 +226,11 @@ export function formatPortalTags(entries: PortalTagEntry[], extraSpacing = false
     )
   ) return null
   return populated
-    .map(({ tag, label }) => extraSpacing
-      ? `${tag.trim()}:\\n${label.trim()}`
-      : `${tag.trim()}: ${label.trim()}`,
-    )
+    .map(({ tag, label }) => {
+      const coloredLabel = `<color=${PORTAL_LABEL_COLOR}>${label.trim()}</color>`
+      return extraSpacing
+        ? `${tag.trim()}:\\n${coloredLabel}`
+        : `${tag.trim()}: ${coloredLabel}`
+    })
     .join(extraSpacing ? "\\n\\n" : "\\n")
 }
