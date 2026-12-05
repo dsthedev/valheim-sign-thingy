@@ -3,26 +3,37 @@ export type PortalTagEntry = {
   label: string
 }
 
+export type PortalAlignment = "left" | "center" | "right"
+
+export function isPortalAlignment(value: unknown): value is PortalAlignment {
+  return value === "left" || value === "center" || value === "right"
+}
+
 export type StoredPortalList = {
   name: string
   entries: PortalTagEntry[]
   color: string
   size: number | null
+  alignment: PortalAlignment
   extraSpacing: boolean
 }
 
 export const MAX_PORTAL_LISTS = 4
 
 export function defaultPortalList(entries: PortalTagEntry[] = [{ tag: "", label: "" }], name = "List 1"): StoredPortalList {
-  return { name, entries, color: "fff", size: 2, extraSpacing: false }
+  return { name, entries, color: "fff", size: 2, alignment: "center", extraSpacing: false }
 }
 
 export type PortalTagImport =
-  | { ok: true; entries: PortalTagEntry[]; color: string | null; size: number | null }
+  | { ok: true; entries: PortalTagEntry[]; color: string | null; size: number | null; alignment: PortalAlignment }
   | { ok: false; error: string }
 
 export function getPortalPreviewFontSize(size: number | null): number {
   return size === null ? 16 : Math.max(12, 12 + Math.floor((size - 2) / 4))
+}
+
+export function withPortalAlignment(text: string, alignment: PortalAlignment): string {
+  return alignment === "center" ? text : `<align=${alignment}>${text}`
 }
 
 export function mergePortalTags(
@@ -100,14 +111,16 @@ export function parseStoredPortalLists(
     if (typeof list !== "object" || list === null) return null
     const entries = parseEntries(list.entries)
     const name: unknown = list.name === undefined ? `List ${index + 1}` : list.name
+    const alignment: unknown = list.alignment === undefined ? "center" : list.alignment
     if (
       entries === null ||
       typeof name !== "string" || !name.trim() ||
       typeof list.color !== "string" || !/^(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(list.color) ||
       !(list.size === null || (typeof list.size === "number" && Number.isInteger(list.size) && list.size >= minSize && list.size <= maxSize)) ||
+      !isPortalAlignment(alignment) ||
       typeof list.extraSpacing !== "boolean"
     ) return null
-    lists.push({ name, entries, color: list.color, size: list.size, extraSpacing: list.extraSpacing })
+    lists.push({ name, entries, color: list.color, size: list.size, alignment, extraSpacing: list.extraSpacing })
   }
   return lists
 }
@@ -133,6 +146,7 @@ export function parsePortalTags(
   let text = input.trim()
   let color: string | null = null
   let size: number | null = null
+  let alignment: PortalAlignment = "center"
 
   const colorMatch = text.match(/^<color=#([0-9a-f]{3}|[0-9a-f]{6})>/i)
   if (colorMatch) {
@@ -146,6 +160,12 @@ export function parsePortalTags(
       return { ok: false, error: `Size must be between ${minSize} and ${maxSize}.` }
     }
     text = text.slice(sizeMatch[0].length)
+  }
+  const alignMatch = text.match(/^<align=(left|center|right)>/i)
+  if (alignMatch) {
+    const value = alignMatch[1].toLowerCase()
+    if (isPortalAlignment(value)) alignment = value
+    text = text.slice(alignMatch[0].length)
   }
 
   const lines = text.split(/\\n(?:\r?\n)?|\r?\n/)
@@ -168,7 +188,7 @@ export function parsePortalTags(
       }
       if (lines.slice(index).every((line) => !line.trim())) break
     }
-    return { ok: true, entries, color, size }
+    return { ok: true, entries, color, size, alignment }
   }
   while (lines.length && !lines[lines.length - 1].trim()) lines.pop()
   if (!lines.length) return { ok: false, error: "Enter at least one portal tag and label." }
@@ -184,7 +204,7 @@ export function parsePortalTags(
     if (!tag) return { ok: false, error: "Portal tags cannot be empty." }
     entries.push({ tag, label })
   }
-  return { ok: true, entries, color, size }
+  return { ok: true, entries, color, size, alignment }
 }
 
 export function formatPortalTags(entries: PortalTagEntry[], extraSpacing = false): string | null {

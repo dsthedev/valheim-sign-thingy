@@ -10,7 +10,7 @@ import { toast } from "@/components/ui/toast"
 import { copyText, withValheimTextTags } from "@/features/sign-builder/clipboard"
 import { SizePicker } from "@/features/sign-builder/components/SizePicker"
 import { COLORS, SIGN_SIZE_MAX, SIGN_SIZE_MIN } from "@/features/sign-builder/data"
-import { createPortalMasterList, defaultPortalList, formatPortalTags, getPortalPreviewFontSize, MAX_PORTAL_LISTS, mergePortalTags, parsePortalMasterList, parsePortalTags, restorePortalLists, type PortalTagEntry, type StoredPortalList } from "@/features/sign-builder/portal-tags"
+import { createPortalMasterList, defaultPortalList, formatPortalTags, getPortalPreviewFontSize, isPortalAlignment, MAX_PORTAL_LISTS, mergePortalTags, parsePortalMasterList, parsePortalTags, restorePortalLists, withPortalAlignment, type PortalAlignment, type PortalTagEntry, type StoredPortalList } from "@/features/sign-builder/portal-tags"
 
 type Row = PortalTagEntry & { id: number }
 type PortalList = {
@@ -19,6 +19,7 @@ type PortalList = {
   rows: Row[]
   color: string
   size: number | null
+  alignment: PortalAlignment
   extraSpacing: boolean
   importText: string
   importError: string
@@ -54,6 +55,7 @@ function makePortalList(list: StoredPortalList, id: number): PortalList {
     rows: list.entries.map((entry, rowId) => ({ ...entry, id: rowId })),
     color: list.color,
     size: list.size,
+    alignment: list.alignment,
     extraSpacing: list.extraSpacing,
     importText: "",
     importError: "",
@@ -79,14 +81,14 @@ export function PortalTagsDialog({ open, onOpenChange }: PortalTagsDialogProps) 
   const nextId = useRef(Math.max(0, ...lists.map((list) => list.rows.length)))
   const nextListId = useRef(lists.length)
   const activeList = lists.find((list) => list.id === activeId) ?? lists[0]
-  const { rows, color, size, extraSpacing, importText, importError, automaticImport } = activeList
+  const { rows, color, size, alignment, extraSpacing, importText, importError, automaticImport } = activeList
   const colorId = useId()
   const importId = useId()
   const previewId = useId()
   const options = [{ name: "White", hex: "fff" }, ...COLORS]
   const customColor = !options.some((option) => option.hex.toLowerCase() === color.toLowerCase())
   const formatted = formatPortalTags(rows, extraSpacing)
-  const output = formatted === null ? "" : withValheimTextTags(formatted, color, size)
+  const output = formatted === null ? "" : withValheimTextTags(withPortalAlignment(formatted, alignment), color, size)
 
   useEffect(() => {
     if (storedLists.error) return
@@ -96,6 +98,7 @@ export function PortalTagsDialog({ open, onOpenChange }: PortalTagsDialogProps) 
         entries: list.rows.map(({ tag, label }) => ({ tag, label })),
         color: list.color,
         size: list.size,
+        alignment: list.alignment,
         extraSpacing: list.extraSpacing,
       }))))
     } catch {
@@ -120,6 +123,10 @@ export function PortalTagsDialog({ open, onOpenChange }: PortalTagsDialogProps) 
 
   function setSize(size: number | null) {
     updateActiveList((list) => ({ ...list, size }))
+  }
+
+  function setAlignment(alignment: PortalAlignment) {
+    updateActiveList((list) => ({ ...list, alignment }))
   }
 
   function setExtraSpacing(extraSpacing: boolean) {
@@ -242,6 +249,7 @@ export function PortalTagsDialog({ open, onOpenChange }: PortalTagsDialogProps) 
       setColor(matchingColor?.hex ?? result.color)
     }
     if (result.size !== null) setSize(result.size)
+    setAlignment(result.alignment)
     setImportError("")
     if (!automatic) toast.success("PORTAL TAGS IMPORTED")
   }
@@ -332,6 +340,21 @@ export function PortalTagsDialog({ open, onOpenChange }: PortalTagsDialogProps) 
                           <span aria-hidden="true" className="size-4 border border-foreground/30" style={{ backgroundColor: `#${color}` }} />
                         </div>
                         <SizePicker selectedSize={size} onSelectedSizeChange={setSize} />
+                        <label className="flex items-center gap-2 text-sm font-medium">
+                          Alignment
+                          <select
+                            value={alignment}
+                            onChange={(event) => {
+                              const value = event.currentTarget.value
+                              if (isPortalAlignment(value)) setAlignment(value)
+                            }}
+                            className="h-8 border border-input bg-background px-2 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring/50"
+                          >
+                            <option value="left">Left</option>
+                            <option value="center">Center</option>
+                            <option value="right">Right</option>
+                          </select>
+                        </label>
                         <span className="text-xs text-muted-foreground">Size 2 recommended to fit more text.</span>
                         <label className="flex items-center gap-2 text-sm font-medium">
                           <input type="checkbox" checked={extraSpacing} onChange={(event) => {
@@ -426,7 +449,7 @@ export function PortalTagsDialog({ open, onOpenChange }: PortalTagsDialogProps) 
                                 {formatted ? (
                                   <div
                                     className="whitespace-pre-wrap break-words leading-tight normal-case"
-                                    style={{ color: `#${color}`, fontSize: `${getPortalPreviewFontSize(size)}px` }}
+                                    style={{ color: `#${color}`, fontSize: `${getPortalPreviewFontSize(size)}px`, textAlign: alignment }}
                                   >
                                     {formatted.replace(/\\n/g, "\n")}
                                   </div>

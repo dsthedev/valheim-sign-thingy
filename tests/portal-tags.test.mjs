@@ -7,7 +7,7 @@ const source = await readFile(new URL("../src/features/sign-builder/portal-tags.
 const javascript = ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
 }).outputText
-const { createPortalMasterList, formatPortalTags, getPortalPreviewFontSize, mergePortalTags, parsePortalMasterList, parsePortalTags, parseStoredPortalLists, parseStoredPortalTags, restorePortalLists } = await import(
+const { createPortalMasterList, formatPortalTags, getPortalPreviewFontSize, mergePortalTags, parsePortalMasterList, parsePortalTags, parseStoredPortalLists, parseStoredPortalTags, restorePortalLists, withPortalAlignment } = await import(
   `data:text/javascript;base64,${Buffer.from(javascript).toString("base64")}`
 )
 const parse = (input) => parsePortalTags(input, 2, 64)
@@ -17,6 +17,7 @@ test("imports tagged sign text with literal and physical line breaks", () => {
     ok: true,
     color: "fff",
     size: 4,
+    alignment: "center",
     entries: [
       { tag: "draven", label: "silver" },
       { tag: "draven2", label: "moder" },
@@ -30,7 +31,7 @@ test("serializes rows as literal newline separators and round-trips", () => {
   const formatted = formatPortalTags(entries)
   assert.equal(formatted, "draven: silver\\nother: a: b")
   assert.deepEqual(parse(`<color=#ffffff><size=2>${formatted}`), {
-    ok: true, color: "ffffff", size: 2, entries,
+    ok: true, color: "ffffff", size: 2, alignment: "center", entries,
   })
 })
 
@@ -39,14 +40,30 @@ test("extra spacing puts labels on the next line and one blank line between entr
   const formatted = formatPortalTags(entries, true)
   assert.equal(formatted, "draven:\\nsilver: ore\\n\\nother:\\n")
   assert.deepEqual(parsePortalTags(`<color=#fff><size=2>${formatted}`, 2, 64, true), {
-    ok: true, color: "fff", size: 2, entries,
+    ok: true, color: "fff", size: 2, alignment: "center", entries,
   })
   assert.deepEqual(parsePortalTags("draven:\nsilver\n\nother:\nmoder", 2, 64, true), {
-    ok: true, color: null, size: null,
+    ok: true, color: null, size: null, alignment: "center",
     entries: [{ tag: "draven", label: "silver" }, { tag: "other", label: "moder" }],
   })
   assert.equal(parsePortalTags("draven:\\nsilver\\nother:\\nmoder", 2, 64, true).ok, false)
   assert.equal(parsePortalTags("draven:\\n<b>silver</b>", 2, 64, true).ok, false)
+})
+
+test("alignment tags round-trip and center omits the tag", () => {
+  const text = "draven: silver"
+  assert.equal(withPortalAlignment(text, "center"), text)
+  for (const alignment of ["left", "right"]) {
+    const formatted = withPortalAlignment(text, alignment)
+    assert.equal(formatted, `<align=${alignment}>${text}`)
+    assert.deepEqual(parse(`<color=#fff><size=2>${formatted}`), {
+      ok: true, color: "fff", size: 2, alignment,
+      entries: [{ tag: "draven", label: "silver" }],
+    })
+  }
+  assert.equal(parse("<align=center>draven: silver").alignment, "center")
+  assert.equal(parse("<align=invalid>draven: silver").ok, false)
+  assert.equal(parsePortalTags("<align=right>draven:\\nsilver", 2, 64, true).alignment, "right")
 })
 
 test("rejects unsupported formatting, malformed rows and out-of-range sizes", () => {
@@ -81,24 +98,26 @@ test("restores saved rows including unfinished edits and rejects damaged storage
 
 test("validates saved lists independently without losing entries or settings", () => {
   const lists = [
-    { name: "Home", entries: [{ tag: "center", label: "Stones" }], color: "fff", size: 2, extraSpacing: true },
-    { name: "Travel", entries: [], color: "123456", size: null, extraSpacing: false },
+    { name: "Home", entries: [{ tag: "center", label: "Stones" }], color: "fff", size: 2, alignment: "left", extraSpacing: true },
+    { name: "Travel", entries: [], color: "123456", size: null, alignment: "center", extraSpacing: false },
   ]
   assert.deepEqual(parseStoredPortalLists(JSON.stringify(lists), 2, 64), lists)
   for (const invalid of [
     [], Array(5).fill(lists[0]), [{ ...lists[0], color: "red" }],
-    [{ ...lists[0], size: 65 }], [{ ...lists[0], entries: [{ tag: 1 }] }], [{ ...lists[0], name: "" }],
+    [{ ...lists[0], size: 65 }], [{ ...lists[0], entries: [{ tag: 1 }] }], [{ ...lists[0], name: "" }], [{ ...lists[0], alignment: "invalid" }],
   ]) assert.equal(parseStoredPortalLists(JSON.stringify(invalid), 2, 64), null)
   assert.deepEqual(restorePortalLists(JSON.stringify(lists), "broken", 2, 64), lists)
   const { name: _name, ...unnamed } = lists[0]
   assert.deepEqual(parseStoredPortalLists(JSON.stringify([unnamed]), 2, 64), [{ ...lists[0], name: "List 1" }])
+  const { alignment: _alignment, ...unaligned } = lists[0]
+  assert.deepEqual(parseStoredPortalLists(JSON.stringify([unaligned]), 2, 64), [{ ...lists[0], alignment: "center" }])
 })
 
 test("migrates the previous single list without overwriting invalid saved data", () => {
   const entries = [{ tag: "center", label: "Stones" }, { tag: "", label: "unfinished" }]
   const legacy = JSON.stringify(entries)
   assert.deepEqual(restorePortalLists(null, legacy, 2, 64), [
-    { name: "List 1", entries, color: "fff", size: 2, extraSpacing: false },
+    { name: "List 1", entries, color: "fff", size: 2, alignment: "center", extraSpacing: false },
   ])
   assert.equal(restorePortalLists(null, "broken", 2, 64), null)
   assert.equal(restorePortalLists("broken", legacy, 2, 64), null)
