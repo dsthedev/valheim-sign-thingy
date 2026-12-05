@@ -9,8 +9,8 @@ import { Textarea } from "@/components/ui/textarea"
 import { toast } from "@/components/ui/toast"
 import { copyText, withValheimTextTags } from "@/features/sign-builder/clipboard"
 import { SizePicker } from "@/features/sign-builder/components/SizePicker"
-import { COLORS, SIGN_SIZE_MAX, SIGN_SIZE_MIN } from "@/features/sign-builder/data"
-import { createPortalMasterList, defaultPortalList, formatPortalTags, getPortalPreviewFontSize, isPortalAlignment, MAX_PORTAL_LISTS, mergePortalTags, parsePortalMasterList, parsePortalTags, PORTAL_LABEL_COLOR, restorePortalLists, withPortalAlignment, type PortalAlignment, type PortalTagEntry, type StoredPortalList } from "@/features/sign-builder/portal-tags"
+import { COLORS, SIGN_SIZE_MAX } from "@/features/sign-builder/data"
+import { createPortalMasterList, defaultPortalList, formatPortalTags, getPortalPreviewFontSize, isPortalAlignment, MAX_PORTAL_LISTS, mergePortalTags, parsePortalMasterList, parsePortalTags, PORTAL_LABEL_COLOR, PORTAL_SIZE_MAX, PORTAL_SIZE_MIN, restorePortalLists, withPortalAlignment, type PortalAlignment, type PortalTagEntry, type StoredPortalList } from "@/features/sign-builder/portal-tags"
 
 type Row = PortalTagEntry & { id: number }
 type PortalList = {
@@ -29,6 +29,7 @@ type PortalList = {
 
 const STORAGE_KEY = "valheim-sign-portal-tag-lists"
 const LEGACY_STORAGE_KEY = "valheim-sign-portal-tags"
+const LEGACY_PORTAL_SIZE_MAX = 64
 const COMMON_ENTRIES: PortalTagEntry[] = [
   { tag: "center", label: "Sacrificial Stones" },
   { tag: "base", label: "Base" },
@@ -41,7 +42,7 @@ function readStoredLists(): { lists: StoredPortalList[]; error: string } {
   try {
     const stored = localStorage.getItem(STORAGE_KEY)
     const legacy = stored === null ? localStorage.getItem(LEGACY_STORAGE_KEY) : null
-    const lists = restorePortalLists(stored, legacy, SIGN_SIZE_MIN, SIGN_SIZE_MAX)
+    const lists = restorePortalLists(stored, legacy, PORTAL_SIZE_MIN, Math.max(SIGN_SIZE_MAX, LEGACY_PORTAL_SIZE_MAX))
     if (lists !== null) return { lists, error: "" }
     return { lists: [defaultPortalList()], error: "Saved portal tags could not be read. They have not been overwritten; saving is disabled until the problem is resolved." }
   } catch {
@@ -247,7 +248,7 @@ export function PortalTagsDialog({ open, onOpenChange }: PortalTagsDialogProps) 
   }
 
   function handleImport(text: string, automatic: boolean) {
-    const result = parsePortalTags(text, SIGN_SIZE_MIN, SIGN_SIZE_MAX, extraSpacing)
+    const result = parsePortalTags(text, PORTAL_SIZE_MIN, Math.max(SIGN_SIZE_MAX, LEGACY_PORTAL_SIZE_MAX), extraSpacing)
     if (!result.ok) {
       setImportError(result.error)
       return
@@ -364,7 +365,7 @@ export function PortalTagsDialog({ open, onOpenChange }: PortalTagsDialogProps) 
                           </select>
                           <span aria-hidden="true" className="size-4 border border-foreground/30" style={{ backgroundColor: `#${labelColor}` }} />
                         </label>
-                        <SizePicker selectedSize={size} onSelectedSizeChange={setSize} />
+                        <SizePicker selectedSize={size} onSelectedSizeChange={setSize} minSize={PORTAL_SIZE_MIN} maxSize={PORTAL_SIZE_MAX} />
                         <label className="flex items-center gap-2 text-sm font-medium">
                           Alignment
                           <select

@@ -20,6 +20,8 @@ export type StoredPortalList = {
 }
 
 export const MAX_PORTAL_LISTS = 4
+export const PORTAL_SIZE_MIN = 1
+export const PORTAL_SIZE_MAX = 4
 export const PORTAL_LABEL_COLOR = "#888"
 
 export function defaultPortalList(entries: PortalTagEntry[] = [{ tag: "", label: "" }], name = "List 1"): StoredPortalList {
