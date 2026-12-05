@@ -2,6 +2,8 @@
 
 A React, TypeScript, Vite, and shadcn/ui app for composing and copying text, symbols, and emoji for Valheim signs.
 
+The portal tag editor requires a sign text expanding mod such as [ComfySigns](https://thunderstore.io/c/valheim/p/ComfyMods/ComfySigns/).
+
 [Open Valheim Sign Thingy](https://dsthedev.github.io/valheim-sign-thingy/)
 
 ## Features

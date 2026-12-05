@@ -292,6 +292,12 @@ export function PortalTagsDialog({ open, onOpenChange }: PortalTagsDialogProps) 
       <Dialog.Portal>
         <Dialog.Backdrop className="fixed inset-0 z-40 bg-black/60" />
         <Dialog.Popup className="fixed top-1/2 left-1/2 z-50 flex max-h-[90dvh] w-[calc(100%-2rem)] max-w-4xl -translate-x-1/2 -translate-y-1/2 flex-col border border-border bg-background text-foreground normal-case shadow-xl outline-none">
+          <p className="border-b border-amber-300 bg-amber-100 px-4 py-2 text-center text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100">
+            The portal tag editor requires a sign text expanding mod such as{" "}
+            <a href="https://thunderstore.io/c/valheim/p/ComfyMods/ComfySigns/" className="font-semibold underline">
+              ComfySigns
+            </a>.
+          </p>
           <div className="flex items-start justify-between gap-4 border-b border-border p-4 sm:p-6">
             <div>
               <Dialog.Title className="flex items-center gap-2 text-xl font-semibold">
