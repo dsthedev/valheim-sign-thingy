@@ -4,6 +4,7 @@ export type PortalTagEntry = {
 }
 
 export type StoredPortalList = {
+  name: string
   entries: PortalTagEntry[]
   color: string
   size: number | null
@@ -12,8 +13,8 @@ export type StoredPortalList = {
 
 export const MAX_PORTAL_LISTS = 4
 
-export function defaultPortalList(entries: PortalTagEntry[] = [{ tag: "", label: "" }]): StoredPortalList {
-  return { entries, color: "fff", size: 2, extraSpacing: false }
+export function defaultPortalList(entries: PortalTagEntry[] = [{ tag: "", label: "" }], name = "List 1"): StoredPortalList {
+  return { name, entries, color: "fff", size: 2, extraSpacing: false }
 }
 
 export type PortalTagImport =
@@ -53,6 +54,27 @@ function parseEntries(value: unknown): PortalTagEntry[] | null {
   return entries
 }
 
+export function createPortalMasterList(lists: { entries: PortalTagEntry[] }[]) {
+  return {
+    format: "valheim-portal-tags",
+    version: 1,
+    entries: lists.flatMap((list) => list.entries.map(({ tag, label }) => ({ tag, label }))),
+  }
+}
+
+export function parsePortalMasterList(input: string): PortalTagEntry[] | null {
+  let value: unknown
+  try {
+    value = JSON.parse(input)
+  } catch {
+    return null
+  }
+  if (typeof value !== "object" || value === null || !("format" in value) ||
+      value.format !== "valheim-portal-tags" || !("version" in value) ||
+      value.version !== 1 || !("entries" in value)) return null
+  return parseEntries(value.entries)
+}
+
 export function parseStoredPortalTags(input: string): PortalTagEntry[] | null {
   try {
     return parseEntries(JSON.parse(input))
@@ -74,16 +96,18 @@ export function parseStoredPortalLists(
   }
   if (!Array.isArray(value) || value.length < 1 || value.length > MAX_PORTAL_LISTS) return null
   const lists: StoredPortalList[] = []
-  for (const list of value) {
+  for (const [index, list] of value.entries()) {
     if (typeof list !== "object" || list === null) return null
     const entries = parseEntries(list.entries)
+    const name: unknown = list.name === undefined ? `List ${index + 1}` : list.name
     if (
       entries === null ||
+      typeof name !== "string" || !name.trim() ||
       typeof list.color !== "string" || !/^(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(list.color) ||
       !(list.size === null || (typeof list.size === "number" && Number.isInteger(list.size) && list.size >= minSize && list.size <= maxSize)) ||
       typeof list.extraSpacing !== "boolean"
     ) return null
-    lists.push({ entries, color: list.color, size: list.size, extraSpacing: list.extraSpacing })
+    lists.push({ name, entries, color: list.color, size: list.size, extraSpacing: list.extraSpacing })
   }
   return lists
 }

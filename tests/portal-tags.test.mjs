@@ -7,7 +7,7 @@ const source = await readFile(new URL("../src/features/sign-builder/portal-tags.
 const javascript = ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
 }).outputText
-const { formatPortalTags, getPortalPreviewFontSize, mergePortalTags, parsePortalTags, parseStoredPortalLists, parseStoredPortalTags, restorePortalLists } = await import(
+const { createPortalMasterList, formatPortalTags, getPortalPreviewFontSize, mergePortalTags, parsePortalMasterList, parsePortalTags, parseStoredPortalLists, parseStoredPortalTags, restorePortalLists } = await import(
   `data:text/javascript;base64,${Buffer.from(javascript).toString("base64")}`
 )
 const parse = (input) => parsePortalTags(input, 2, 64)
@@ -81,25 +81,43 @@ test("restores saved rows including unfinished edits and rejects damaged storage
 
 test("validates saved lists independently without losing entries or settings", () => {
   const lists = [
-    { entries: [{ tag: "center", label: "Stones" }], color: "fff", size: 2, extraSpacing: true },
-    { entries: [], color: "123456", size: null, extraSpacing: false },
+    { name: "Home", entries: [{ tag: "center", label: "Stones" }], color: "fff", size: 2, extraSpacing: true },
+    { name: "Travel", entries: [], color: "123456", size: null, extraSpacing: false },
   ]
   assert.deepEqual(parseStoredPortalLists(JSON.stringify(lists), 2, 64), lists)
   for (const invalid of [
     [], Array(5).fill(lists[0]), [{ ...lists[0], color: "red" }],
-    [{ ...lists[0], size: 65 }], [{ ...lists[0], entries: [{ tag: 1 }] }],
+    [{ ...lists[0], size: 65 }], [{ ...lists[0], entries: [{ tag: 1 }] }], [{ ...lists[0], name: "" }],
   ]) assert.equal(parseStoredPortalLists(JSON.stringify(invalid), 2, 64), null)
   assert.deepEqual(restorePortalLists(JSON.stringify(lists), "broken", 2, 64), lists)
+  const { name: _name, ...unnamed } = lists[0]
+  assert.deepEqual(parseStoredPortalLists(JSON.stringify([unnamed]), 2, 64), [{ ...lists[0], name: "List 1" }])
 })
 
 test("migrates the previous single list without overwriting invalid saved data", () => {
   const entries = [{ tag: "center", label: "Stones" }, { tag: "", label: "unfinished" }]
   const legacy = JSON.stringify(entries)
   assert.deepEqual(restorePortalLists(null, legacy, 2, 64), [
-    { entries, color: "fff", size: 2, extraSpacing: false },
+    { name: "List 1", entries, color: "fff", size: 2, extraSpacing: false },
   ])
   assert.equal(restorePortalLists(null, "broken", 2, 64), null)
   assert.equal(restorePortalLists("broken", legacy, 2, 64), null)
+})
+
+test("master JSON combines all entries without discarding duplicates or unfinished rows", () => {
+  const lists = [
+    { entries: [{ tag: "base", label: "first" }, { tag: "", label: "unfinished" }] },
+    { entries: [{ tag: "base", label: "second" }] },
+  ]
+  const master = createPortalMasterList(lists)
+  assert.deepEqual(parsePortalMasterList(JSON.stringify(master)), [
+    { tag: "base", label: "first" },
+    { tag: "", label: "unfinished" },
+    { tag: "base", label: "second" },
+  ])
+  for (const invalid of ["{", "[]", '{"format":"valheim-portal-tags","version":2,"entries":[]}', '{"format":"valheim-portal-tags","version":1,"entries":[{"tag":1}]}']) {
+    assert.equal(parsePortalMasterList(invalid), null)
+  }
 })
 
 test("scales the approximate sign preview from size 2 in four-size steps", () => {

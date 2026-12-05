@@ -10,11 +10,12 @@ import { toast } from "@/components/ui/toast"
 import { copyText, withValheimTextTags } from "@/features/sign-builder/clipboard"
 import { SizePicker } from "@/features/sign-builder/components/SizePicker"
 import { COLORS, SIGN_SIZE_MAX, SIGN_SIZE_MIN } from "@/features/sign-builder/data"
-import { defaultPortalList, formatPortalTags, getPortalPreviewFontSize, MAX_PORTAL_LISTS, mergePortalTags, parsePortalTags, restorePortalLists, type PortalTagEntry, type StoredPortalList } from "@/features/sign-builder/portal-tags"
+import { createPortalMasterList, defaultPortalList, formatPortalTags, getPortalPreviewFontSize, MAX_PORTAL_LISTS, mergePortalTags, parsePortalMasterList, parsePortalTags, restorePortalLists, type PortalTagEntry, type StoredPortalList } from "@/features/sign-builder/portal-tags"
 
 type Row = PortalTagEntry & { id: number }
 type PortalList = {
   id: number
+  name: string
   rows: Row[]
   color: string
   size: number | null
@@ -49,6 +50,7 @@ function readStoredLists(): { lists: StoredPortalList[]; error: string } {
 function makePortalList(list: StoredPortalList, id: number): PortalList {
   return {
     id,
+    name: list.name,
     rows: list.entries.map((entry, rowId) => ({ ...entry, id: rowId })),
     color: list.color,
     size: list.size,
@@ -71,11 +73,13 @@ export function PortalTagsDialog({ open, onOpenChange }: PortalTagsDialogProps) 
   const [confirmAutomaticImport, setConfirmAutomaticImport] = useState(false)
   const [commonEntriesOpen, setCommonEntriesOpen] = useState(false)
   const [deleteListOpen, setDeleteListOpen] = useState(false)
+  const [renameDraft, setRenameDraft] = useState<string | null>(null)
+  const [pendingMasterImport, setPendingMasterImport] = useState<PortalTagEntry[] | null>(null)
+  const masterFileRef = useRef<HTMLInputElement>(null)
   const nextId = useRef(Math.max(0, ...lists.map((list) => list.rows.length)))
   const nextListId = useRef(lists.length)
   const activeList = lists.find((list) => list.id === activeId) ?? lists[0]
   const { rows, color, size, extraSpacing, importText, importError, automaticImport } = activeList
-  const activeNumber = lists.findIndex((list) => list.id === activeList.id) + 1
   const colorId = useId()
   const importId = useId()
   const previewId = useId()
@@ -88,6 +92,7 @@ export function PortalTagsDialog({ open, onOpenChange }: PortalTagsDialogProps) 
     if (storedLists.error) return
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(lists.map((list) => ({
+        name: list.name,
         entries: list.rows.map(({ tag, label }) => ({ tag, label })),
         color: list.color,
         size: list.size,
@@ -136,8 +141,11 @@ export function PortalTagsDialog({ open, onOpenChange }: PortalTagsDialogProps) 
   function addList() {
     if (lists.length >= MAX_PORTAL_LISTS) return
     const id = nextListId.current++
-    setLists((current) => [...current, makePortalList(defaultPortalList(), id)])
+    let number = 1
+    while (lists.some((list) => list.name.toLowerCase() === `list ${number}`)) number++
+    setLists((current) => [...current, makePortalList(defaultPortalList(undefined, `List ${number}`), id)])
     setActiveId(id)
+    setRenameDraft(null)
   }
 
   function deleteActiveList() {
@@ -147,6 +155,65 @@ export function PortalTagsDialog({ open, onOpenChange }: PortalTagsDialogProps) 
     setLists(remaining)
     setActiveId(remaining[Math.max(0, index - 1)].id)
     setDeleteListOpen(false)
+    setRenameDraft(null)
+  }
+
+  function renameList() {
+    const name = renameDraft?.trim()
+    if (!name) {
+      toast.error("ENTER A LIST NAME")
+      return
+    }
+    updateActiveList((list) => ({ ...list, name }))
+    setRenameDraft(null)
+  }
+
+  function exportMasterList() {
+    let url: string | null = null
+    try {
+      const master = createPortalMasterList(lists.map((list) => ({ entries: list.rows })))
+      url = URL.createObjectURL(new Blob([JSON.stringify(master, null, 2)], { type: "application/json" }))
+      const link = document.createElement("a")
+      link.href = url
+      link.download = "portal-tags-master.json"
+      document.body.append(link)
+      try {
+        link.click()
+      } finally {
+        link.remove()
+      }
+      const downloadUrl = url
+      window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000)
+      url = null
+      toast.info("MASTER LIST DOWNLOAD STARTED")
+    } catch {
+      if (url !== null) URL.revokeObjectURL(url)
+      toast.error("MASTER LIST EXPORT FAILED")
+    }
+  }
+
+  async function readMasterFile(file: File) {
+    try {
+      const entries = parsePortalMasterList(await file.text())
+      if (entries === null) {
+        toast.error("INVALID MASTER LIST JSON")
+        return
+      }
+      setPendingMasterImport(entries)
+    } catch {
+      toast.error("MASTER LIST FILE COULD NOT BE READ")
+    }
+  }
+
+  function replaceWithMasterList() {
+    if (pendingMasterImport === null) return
+    const id = nextListId.current++
+    nextId.current = Math.max(nextId.current, pendingMasterImport.length)
+    setLists([makePortalList(defaultPortalList(pendingMasterImport), id)])
+    setActiveId(id)
+    setRenameDraft(null)
+    setPendingMasterImport(null)
+    toast.success("MASTER LIST IMPORTED")
   }
 
   function updateRow(id: number, field: "tag" | "label", value: string) {
@@ -219,19 +286,33 @@ export function PortalTagsDialog({ open, onOpenChange }: PortalTagsDialogProps) 
           <div className="space-y-5 overflow-y-auto p-4 sm:p-6">
             {storedLists.error && <p role="alert" className="text-sm text-destructive">{storedLists.error}</p>}
             <Tabs.Root value={activeList.id} onValueChange={(value) => {
-              if (typeof value === "number" && lists.some((list) => list.id === value)) setActiveId(value)
+              if (typeof value === "number" && lists.some((list) => list.id === value)) {
+                setActiveId(value)
+                setRenameDraft(null)
+              }
             }}>
               <div className="flex flex-wrap items-center gap-2">
                 <Tabs.List aria-label="Portal tag lists" className="flex flex-wrap gap-1">
-                  {lists.map((list, index) => (
-                    <Tabs.Tab key={list.id} value={list.id} className="h-9 border border-border px-3 text-sm font-medium outline-none hover:bg-muted focus-visible:ring-1 focus-visible:ring-ring aria-selected:bg-primary aria-selected:text-primary-foreground">
-                      List {index + 1}
+                  {lists.map((list) => (
+                    <Tabs.Tab key={list.id} value={list.id} className="h-9 max-w-40 truncate border border-border px-3 text-sm font-medium outline-none hover:bg-muted focus-visible:ring-1 focus-visible:ring-ring aria-selected:bg-primary aria-selected:text-primary-foreground">
+                      {list.name}
                     </Tabs.Tab>
                   ))}
                 </Tabs.List>
                 <Button type="button" variant="outline" size="icon" aria-label="Add list" title="Add list" disabled={lists.length >= MAX_PORTAL_LISTS} onClick={addList}><Plus aria-hidden="true" /></Button>
-                <Button type="button" variant="outline" size="icon" aria-label={`Remove list ${activeNumber}`} title="Remove active list" disabled={lists.length <= 1} onClick={() => setDeleteListOpen(true)}><X aria-hidden="true" /></Button>
+                <Button type="button" variant="outline" size="icon" aria-label={`Rename ${activeList.name}`} title="Rename active list" onClick={() => setRenameDraft(activeList.name)}><Pencil aria-hidden="true" /></Button>
+                <Button type="button" variant="outline" size="icon" aria-label={`Remove ${activeList.name}`} title="Remove active list" disabled={lists.length <= 1} onClick={() => setDeleteListOpen(true)}><X aria-hidden="true" /></Button>
               </div>
+              {renameDraft !== null && (
+                <form className="mt-2 flex max-w-sm gap-2" onSubmit={(event) => {
+                  event.preventDefault()
+                  renameList()
+                }}>
+                  <Input aria-label="List name" value={renameDraft} onChange={(event) => setRenameDraft(event.currentTarget.value)} maxLength={40} autoFocus />
+                  <Button type="submit" variant="secondary">Save</Button>
+                  <Button type="button" variant="ghost" onClick={() => setRenameDraft(null)}>Cancel</Button>
+                </form>
+              )}
               {lists.map((list) => (
                 <Tabs.Panel key={list.id} value={list.id}>
                   {list.id === activeList.id && (
@@ -364,11 +445,38 @@ export function PortalTagsDialog({ open, onOpenChange }: PortalTagsDialogProps) 
               ))}
             </Tabs.Root>
           </div>
+          <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border px-4 py-2 sm:px-6">
+            <span className="text-xs text-muted-foreground">JSON contains merged entries only.</span>
+            <input ref={masterFileRef} type="file" accept=".json,application/json" className="hidden" onChange={(event) => {
+              const file = event.currentTarget.files?.[0]
+              event.currentTarget.value = ""
+              if (file) void readMasterFile(file)
+            }} />
+            <Button type="button" size="xs" variant="outline" onClick={() => masterFileRef.current?.click()}>Import JSON</Button>
+            <Button type="button" size="xs" variant="outline" onClick={exportMasterList}>Export JSON</Button>
+          </div>
+          <Dialog.Root open={pendingMasterImport !== null} onOpenChange={(open) => {
+            if (!open) setPendingMasterImport(null)
+          }}>
+            <Dialog.Portal>
+              <Dialog.Backdrop className="fixed inset-0 z-[70] bg-black/60" />
+              <Dialog.Popup className="fixed top-1/2 left-1/2 z-[80] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 space-y-4 border border-border bg-background p-5 text-foreground normal-case shadow-xl outline-none">
+                <Dialog.Title className="text-lg font-semibold">Replace all lists?</Dialog.Title>
+                <Dialog.Description className="text-sm text-muted-foreground">
+                  Importing replaces all current lists with one merged list. Existing list names and settings will be lost; the JSON contains entries only.
+                </Dialog.Description>
+                <div className="flex flex-wrap justify-end gap-2">
+                  <Dialog.Close render={<Button type="button" variant="outline" />}>Cancel</Dialog.Close>
+                  <Button type="button" variant="destructive" onClick={replaceWithMasterList}>Replace all lists</Button>
+                </div>
+              </Dialog.Popup>
+            </Dialog.Portal>
+          </Dialog.Root>
           <Dialog.Root open={deleteListOpen} onOpenChange={setDeleteListOpen}>
             <Dialog.Portal>
               <Dialog.Backdrop className="fixed inset-0 z-[70] bg-black/60" />
               <Dialog.Popup className="fixed top-1/2 left-1/2 z-[80] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 space-y-4 border border-border bg-background p-5 text-foreground normal-case shadow-xl outline-none">
-                <Dialog.Title className="text-lg font-semibold">Remove list {activeNumber}?</Dialog.Title>
+                <Dialog.Title className="text-lg font-semibold">Remove {activeList.name}?</Dialog.Title>
                 <Dialog.Description className="text-sm text-muted-foreground">
                   This permanently removes this list and its saved entries and settings.
                 </Dialog.Description>
