@@ -50,6 +50,7 @@ export function parsePortalTags(
   input: string,
   minSize: number,
   maxSize: number,
+  extraSpacing = false,
 ): PortalTagImport {
   let text = input.trim()
   let color: string | null = null
@@ -70,6 +71,27 @@ export function parsePortalTags(
   }
 
   const lines = text.split(/\\n(?:\r?\n)?|\r?\n/)
+  if (extraSpacing) {
+    const entries: PortalTagEntry[] = []
+    let index = 0
+    while (index < lines.length) {
+      const header = lines[index++].trim().match(/^([^:<>]+):$/)
+      if (!header || !header[1].trim()) {
+        return { ok: false, error: "Each spaced entry must start with a portal tag followed by a colon." }
+      }
+      const label = (lines[index++] ?? "").trim()
+      if (/[<>]/.test(label)) {
+        return { ok: false, error: "Labels cannot contain additional formatting." }
+      }
+      entries.push({ tag: header[1].trim(), label })
+      if (index >= lines.length) break
+      if (lines[index++].trim()) {
+        return { ok: false, error: "Spaced entries must have one blank line between them." }
+      }
+      if (lines.slice(index).every((line) => !line.trim())) break
+    }
+    return { ok: true, entries, color, size }
+  }
   while (lines.length && !lines[lines.length - 1].trim()) lines.pop()
   if (!lines.length) return { ok: false, error: "Enter at least one portal tag and label." }
 
@@ -87,7 +109,7 @@ export function parsePortalTags(
   return { ok: true, entries, color, size }
 }
 
-export function formatPortalTags(entries: PortalTagEntry[]): string | null {
+export function formatPortalTags(entries: PortalTagEntry[], extraSpacing = false): string | null {
   const populated = entries.filter(({ tag, label }) => tag.trim() || label.trim())
   if (
     !populated.length ||
@@ -95,5 +117,10 @@ export function formatPortalTags(entries: PortalTagEntry[]): string | null {
       !tag.trim() || /[:<>]|\\n|[\r\n]/.test(tag) || /[<>]|\\n|[\r\n]/.test(label),
     )
   ) return null
-  return populated.map(({ tag, label }) => `${tag.trim()}: ${label.trim()}`).join("\\n")
+  return populated
+    .map(({ tag, label }) => extraSpacing
+      ? `${tag.trim()}:\\n${label.trim()}`
+      : `${tag.trim()}: ${label.trim()}`,
+    )
+    .join(extraSpacing ? "\\n\\n" : "\\n")
 }

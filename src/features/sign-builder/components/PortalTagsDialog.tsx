@@ -44,6 +44,7 @@ export function PortalTagsDialog({ open, onOpenChange }: PortalTagsDialogProps) 
   const [rows, setRows] = useState<Row[]>(() => storedEntries.entries.map((entry, id) => ({ ...entry, id })))
   const [color, setColor] = useState("fff")
   const [size, setSize] = useState<number | null>(2)
+  const [extraSpacing, setExtraSpacing] = useState(false)
   const [importText, setImportText] = useState("")
   const [importError, setImportError] = useState("")
   const [automaticImport, setAutomaticImport] = useState(false)
@@ -55,7 +56,7 @@ export function PortalTagsDialog({ open, onOpenChange }: PortalTagsDialogProps) 
   const previewId = useId()
   const options = [{ name: "White", hex: "fff" }, ...COLORS]
   const customColor = !options.some((option) => option.hex.toLowerCase() === color.toLowerCase())
-  const formatted = formatPortalTags(rows)
+  const formatted = formatPortalTags(rows, extraSpacing)
   const output = formatted === null ? "" : withValheimTextTags(formatted, color, size)
 
   useEffect(() => {
@@ -82,7 +83,7 @@ export function PortalTagsDialog({ open, onOpenChange }: PortalTagsDialogProps) 
   }
 
   function handleImport(text: string, automatic: boolean) {
-    const result = parsePortalTags(text, SIGN_SIZE_MIN, SIGN_SIZE_MAX)
+    const result = parsePortalTags(text, SIGN_SIZE_MIN, SIGN_SIZE_MAX, extraSpacing)
     if (!result.ok) {
       setImportError(result.error)
       return
@@ -152,6 +153,13 @@ export function PortalTagsDialog({ open, onOpenChange }: PortalTagsDialogProps) 
               </div>
               <SizePicker selectedSize={size} onSelectedSizeChange={setSize} />
               <span className="text-xs text-muted-foreground">Size 2 recommended to fit more text.</span>
+              <label className="flex items-center gap-2 text-sm font-medium">
+                <input type="checkbox" checked={extraSpacing} onChange={(event) => {
+                  setExtraSpacing(event.currentTarget.checked)
+                  setImportError("")
+                }} className="size-4 accent-teal-700" />
+                Extra spacing newlines
+              </label>
             </div>
 
             <section aria-label="Portal tag entries" className="space-y-2">
@@ -200,6 +208,7 @@ export function PortalTagsDialog({ open, onOpenChange }: PortalTagsDialogProps) 
               </summary>
               <div className="space-y-2 border-t border-border p-3">
                 <label htmlFor={importId} className="sr-only">Import existing sign text</label>
+                <p className="text-xs text-muted-foreground">Set Extra spacing newlines to match the format of the text being imported.</p>
                 <Textarea id={importId} value={importText} onChange={(event) => {
                   const text = event.currentTarget.value
                   setImportText(text)

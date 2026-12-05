@@ -32,6 +32,21 @@ test("serializes rows as literal newline separators and round-trips", () => {
   assert.deepEqual(parse(`<color=#ffffff><size=2>${formatted}`), {
     ok: true, color: "ffffff", size: 2, entries,
   })
+
+  test("extra spacing puts labels on the next line and one blank line between entries", () => {
+    const entries = [{ tag: "draven", label: "silver: ore" }, { tag: "other", label: "" }]
+    const formatted = formatPortalTags(entries, true)
+    assert.equal(formatted, "draven:\\nsilver: ore\\n\\nother:\\n")
+    assert.deepEqual(parsePortalTags(`<color=#fff><size=2>${formatted}`, 2, 64, true), {
+      ok: true, color: "fff", size: 2, entries,
+    })
+    assert.deepEqual(parsePortalTags("draven:\nsilver\n\nother:\nmoder", 2, 64, true), {
+      ok: true, color: null, size: null,
+      entries: [{ tag: "draven", label: "silver" }, { tag: "other", label: "moder" }],
+    })
+    assert.equal(parsePortalTags("draven:\\nsilver\\nother:\\nmoder", 2, 64, true).ok, false)
+    assert.equal(parsePortalTags("draven:\\n<b>silver</b>", 2, 64, true).ok, false)
+  })
 })
 
 test("rejects unsupported formatting, malformed rows and out-of-range sizes", () => {
