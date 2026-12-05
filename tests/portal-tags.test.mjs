@@ -7,7 +7,7 @@ const source = await readFile(new URL("../src/features/sign-builder/portal-tags.
 const javascript = ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
 }).outputText
-const { formatPortalTags, getPortalPreviewFontSize, mergePortalTags, parsePortalTags, parseStoredPortalTags } = await import(
+const { formatPortalTags, getPortalPreviewFontSize, mergePortalTags, parsePortalTags, parseStoredPortalLists, parseStoredPortalTags, restorePortalLists } = await import(
   `data:text/javascript;base64,${Buffer.from(javascript).toString("base64")}`
 )
 const parse = (input) => parsePortalTags(input, 2, 64)
@@ -32,21 +32,21 @@ test("serializes rows as literal newline separators and round-trips", () => {
   assert.deepEqual(parse(`<color=#ffffff><size=2>${formatted}`), {
     ok: true, color: "ffffff", size: 2, entries,
   })
+})
 
-  test("extra spacing puts labels on the next line and one blank line between entries", () => {
-    const entries = [{ tag: "draven", label: "silver: ore" }, { tag: "other", label: "" }]
-    const formatted = formatPortalTags(entries, true)
-    assert.equal(formatted, "draven:\\nsilver: ore\\n\\nother:\\n")
-    assert.deepEqual(parsePortalTags(`<color=#fff><size=2>${formatted}`, 2, 64, true), {
-      ok: true, color: "fff", size: 2, entries,
-    })
-    assert.deepEqual(parsePortalTags("draven:\nsilver\n\nother:\nmoder", 2, 64, true), {
-      ok: true, color: null, size: null,
-      entries: [{ tag: "draven", label: "silver" }, { tag: "other", label: "moder" }],
-    })
-    assert.equal(parsePortalTags("draven:\\nsilver\\nother:\\nmoder", 2, 64, true).ok, false)
-    assert.equal(parsePortalTags("draven:\\n<b>silver</b>", 2, 64, true).ok, false)
+test("extra spacing puts labels on the next line and one blank line between entries", () => {
+  const entries = [{ tag: "draven", label: "silver: ore" }, { tag: "other", label: "" }]
+  const formatted = formatPortalTags(entries, true)
+  assert.equal(formatted, "draven:\\nsilver: ore\\n\\nother:\\n")
+  assert.deepEqual(parsePortalTags(`<color=#fff><size=2>${formatted}`, 2, 64, true), {
+    ok: true, color: "fff", size: 2, entries,
   })
+  assert.deepEqual(parsePortalTags("draven:\nsilver\n\nother:\nmoder", 2, 64, true), {
+    ok: true, color: null, size: null,
+    entries: [{ tag: "draven", label: "silver" }, { tag: "other", label: "moder" }],
+  })
+  assert.equal(parsePortalTags("draven:\\nsilver\\nother:\\nmoder", 2, 64, true).ok, false)
+  assert.equal(parsePortalTags("draven:\\n<b>silver</b>", 2, 64, true).ok, false)
 })
 
 test("rejects unsupported formatting, malformed rows and out-of-range sizes", () => {
@@ -77,6 +77,29 @@ test("restores saved rows including unfinished edits and rejects damaged storage
   for (const stored of ["{", "{}", '[{"tag":"draven"}]', '[{"tag":1,"label":"x"}]']) {
     assert.equal(parseStoredPortalTags(stored), null)
   }
+})
+
+test("validates saved lists independently without losing entries or settings", () => {
+  const lists = [
+    { entries: [{ tag: "center", label: "Stones" }], color: "fff", size: 2, extraSpacing: true },
+    { entries: [], color: "123456", size: null, extraSpacing: false },
+  ]
+  assert.deepEqual(parseStoredPortalLists(JSON.stringify(lists), 2, 64), lists)
+  for (const invalid of [
+    [], Array(5).fill(lists[0]), [{ ...lists[0], color: "red" }],
+    [{ ...lists[0], size: 65 }], [{ ...lists[0], entries: [{ tag: 1 }] }],
+  ]) assert.equal(parseStoredPortalLists(JSON.stringify(invalid), 2, 64), null)
+  assert.deepEqual(restorePortalLists(JSON.stringify(lists), "broken", 2, 64), lists)
+})
+
+test("migrates the previous single list without overwriting invalid saved data", () => {
+  const entries = [{ tag: "center", label: "Stones" }, { tag: "", label: "unfinished" }]
+  const legacy = JSON.stringify(entries)
+  assert.deepEqual(restorePortalLists(null, legacy, 2, 64), [
+    { entries, color: "fff", size: 2, extraSpacing: false },
+  ])
+  assert.equal(restorePortalLists(null, "broken", 2, 64), null)
+  assert.equal(restorePortalLists("broken", legacy, 2, 64), null)
 })
 
 test("scales the approximate sign preview from size 2 in four-size steps", () => {

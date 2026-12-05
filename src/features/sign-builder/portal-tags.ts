@@ -3,6 +3,19 @@ export type PortalTagEntry = {
   label: string
 }
 
+export type StoredPortalList = {
+  entries: PortalTagEntry[]
+  color: string
+  size: number | null
+  extraSpacing: boolean
+}
+
+export const MAX_PORTAL_LISTS = 4
+
+export function defaultPortalList(entries: PortalTagEntry[] = [{ tag: "", label: "" }]): StoredPortalList {
+  return { entries, color: "fff", size: 2, extraSpacing: false }
+}
+
 export type PortalTagImport =
   | { ok: true; entries: PortalTagEntry[]; color: string | null; size: number | null }
   | { ok: false; error: string }
@@ -27,13 +40,7 @@ export function mergePortalTags(
   ]
 }
 
-export function parseStoredPortalTags(input: string): PortalTagEntry[] | null {
-  let value: unknown
-  try {
-    value = JSON.parse(input)
-  } catch {
-    return null
-  }
+function parseEntries(value: unknown): PortalTagEntry[] | null {
   if (!Array.isArray(value)) return null
   const entries: PortalTagEntry[] = []
   for (const entry of value) {
@@ -44,6 +51,53 @@ export function parseStoredPortalTags(input: string): PortalTagEntry[] | null {
     entries.push({ tag: entry.tag, label: entry.label })
   }
   return entries
+}
+
+export function parseStoredPortalTags(input: string): PortalTagEntry[] | null {
+  try {
+    return parseEntries(JSON.parse(input))
+  } catch {
+    return null
+  }
+}
+
+export function parseStoredPortalLists(
+  input: string,
+  minSize: number,
+  maxSize: number,
+): StoredPortalList[] | null {
+  let value: unknown
+  try {
+    value = JSON.parse(input)
+  } catch {
+    return null
+  }
+  if (!Array.isArray(value) || value.length < 1 || value.length > MAX_PORTAL_LISTS) return null
+  const lists: StoredPortalList[] = []
+  for (const list of value) {
+    if (typeof list !== "object" || list === null) return null
+    const entries = parseEntries(list.entries)
+    if (
+      entries === null ||
+      typeof list.color !== "string" || !/^(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(list.color) ||
+      !(list.size === null || (typeof list.size === "number" && Number.isInteger(list.size) && list.size >= minSize && list.size <= maxSize)) ||
+      typeof list.extraSpacing !== "boolean"
+    ) return null
+    lists.push({ entries, color: list.color, size: list.size, extraSpacing: list.extraSpacing })
+  }
+  return lists
+}
+
+export function restorePortalLists(
+  saved: string | null,
+  legacy: string | null,
+  minSize: number,
+  maxSize: number,
+): StoredPortalList[] | null {
+  if (saved !== null) return parseStoredPortalLists(saved, minSize, maxSize)
+  if (legacy === null) return [defaultPortalList()]
+  const entries = parseStoredPortalTags(legacy)
+  return entries === null ? null : [defaultPortalList(entries)]
 }
 
 export function parsePortalTags(

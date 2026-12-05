@@ -1,6 +1,7 @@
 import { Dialog } from "@base-ui/react/dialog"
+import { Tabs } from "@base-ui/react/tabs"
 import { ArrowDown, ArrowUp, ChevronDown, Copy, Pencil, Plus, Trash2, X } from "lucide-react"
-import { useEffect, useId, useRef, useState } from "react"
+import { useEffect, useId, useRef, useState, type SetStateAction } from "react"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -9,11 +10,22 @@ import { toast } from "@/components/ui/toast"
 import { copyText, withValheimTextTags } from "@/features/sign-builder/clipboard"
 import { SizePicker } from "@/features/sign-builder/components/SizePicker"
 import { COLORS, SIGN_SIZE_MAX, SIGN_SIZE_MIN } from "@/features/sign-builder/data"
-import { formatPortalTags, getPortalPreviewFontSize, mergePortalTags, parsePortalTags, parseStoredPortalTags, type PortalTagEntry } from "@/features/sign-builder/portal-tags"
+import { defaultPortalList, formatPortalTags, getPortalPreviewFontSize, MAX_PORTAL_LISTS, mergePortalTags, parsePortalTags, restorePortalLists, type PortalTagEntry, type StoredPortalList } from "@/features/sign-builder/portal-tags"
 
 type Row = PortalTagEntry & { id: number }
+type PortalList = {
+  id: number
+  rows: Row[]
+  color: string
+  size: number | null
+  extraSpacing: boolean
+  importText: string
+  importError: string
+  automaticImport: boolean
+}
 
-const STORAGE_KEY = "valheim-sign-portal-tags"
+const STORAGE_KEY = "valheim-sign-portal-tag-lists"
+const LEGACY_STORAGE_KEY = "valheim-sign-portal-tags"
 const COMMON_ENTRIES: PortalTagEntry[] = [
   { tag: "center", label: "Sacrificial Stones" },
   { tag: "base", label: "Base" },
@@ -22,15 +34,28 @@ const COMMON_ENTRIES: PortalTagEntry[] = [
   { tag: "resources", label: "Resource runs" },
 ]
 
-function readStoredEntries(): { entries: PortalTagEntry[]; error: string } {
+function readStoredLists(): { lists: StoredPortalList[]; error: string } {
   try {
     const stored = localStorage.getItem(STORAGE_KEY)
-    if (stored === null) return { entries: [{ tag: "", label: "" }], error: "" }
-    const entries = parseStoredPortalTags(stored)
-    if (entries !== null) return { entries, error: "" }
-    return { entries: [], error: "Saved portal tags could not be read. They have not been overwritten; saving is disabled until the problem is resolved." }
+    const legacy = stored === null ? localStorage.getItem(LEGACY_STORAGE_KEY) : null
+    const lists = restorePortalLists(stored, legacy, SIGN_SIZE_MIN, SIGN_SIZE_MAX)
+    if (lists !== null) return { lists, error: "" }
+    return { lists: [defaultPortalList()], error: "Saved portal tags could not be read. They have not been overwritten; saving is disabled until the problem is resolved." }
   } catch {
-    return { entries: [], error: "Local storage is unavailable. Portal tags cannot be saved." }
+    return { lists: [defaultPortalList()], error: "Local storage is unavailable. Portal tags cannot be saved." }
+  }
+}
+
+function makePortalList(list: StoredPortalList, id: number): PortalList {
+  return {
+    id,
+    rows: list.entries.map((entry, rowId) => ({ ...entry, id: rowId })),
+    color: list.color,
+    size: list.size,
+    extraSpacing: list.extraSpacing,
+    importText: "",
+    importError: "",
+    automaticImport: false,
   }
 }
 
@@ -40,17 +65,17 @@ type PortalTagsDialogProps = {
 }
 
 export function PortalTagsDialog({ open, onOpenChange }: PortalTagsDialogProps) {
-  const [storedEntries] = useState(readStoredEntries)
-  const [rows, setRows] = useState<Row[]>(() => storedEntries.entries.map((entry, id) => ({ ...entry, id })))
-  const [color, setColor] = useState("fff")
-  const [size, setSize] = useState<number | null>(2)
-  const [extraSpacing, setExtraSpacing] = useState(false)
-  const [importText, setImportText] = useState("")
-  const [importError, setImportError] = useState("")
-  const [automaticImport, setAutomaticImport] = useState(false)
+  const [storedLists] = useState(readStoredLists)
+  const [lists, setLists] = useState<PortalList[]>(() => storedLists.lists.map(makePortalList))
+  const [activeId, setActiveId] = useState(0)
   const [confirmAutomaticImport, setConfirmAutomaticImport] = useState(false)
   const [commonEntriesOpen, setCommonEntriesOpen] = useState(false)
-  const nextId = useRef(rows.length)
+  const [deleteListOpen, setDeleteListOpen] = useState(false)
+  const nextId = useRef(Math.max(0, ...lists.map((list) => list.rows.length)))
+  const nextListId = useRef(lists.length)
+  const activeList = lists.find((list) => list.id === activeId) ?? lists[0]
+  const { rows, color, size, extraSpacing, importText, importError, automaticImport } = activeList
+  const activeNumber = lists.findIndex((list) => list.id === activeList.id) + 1
   const colorId = useId()
   const importId = useId()
   const previewId = useId()
@@ -60,13 +85,69 @@ export function PortalTagsDialog({ open, onOpenChange }: PortalTagsDialogProps) 
   const output = formatted === null ? "" : withValheimTextTags(formatted, color, size)
 
   useEffect(() => {
-    if (storedEntries.error) return
+    if (storedLists.error) return
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(rows.map(({ tag, label }) => ({ tag, label }))))
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(lists.map((list) => ({
+        entries: list.rows.map(({ tag, label }) => ({ tag, label })),
+        color: list.color,
+        size: list.size,
+        extraSpacing: list.extraSpacing,
+      }))))
     } catch {
       toast.error("PORTAL TAGS COULD NOT BE SAVED")
     }
-  }, [rows, storedEntries.error])
+  }, [lists, storedLists.error])
+
+  function updateActiveList(update: (list: PortalList) => PortalList) {
+    setLists((current) => current.map((list) => list.id === activeList.id ? update(list) : list))
+  }
+
+  function setRows(update: SetStateAction<Row[]>) {
+    updateActiveList((list) => ({
+      ...list,
+      rows: typeof update === "function" ? update(list.rows) : update,
+    }))
+  }
+
+  function setColor(color: string) {
+    updateActiveList((list) => ({ ...list, color }))
+  }
+
+  function setSize(size: number | null) {
+    updateActiveList((list) => ({ ...list, size }))
+  }
+
+  function setExtraSpacing(extraSpacing: boolean) {
+    updateActiveList((list) => ({ ...list, extraSpacing }))
+  }
+
+  function setImportText(importText: string) {
+    updateActiveList((list) => ({ ...list, importText }))
+  }
+
+  function setImportError(importError: string) {
+    updateActiveList((list) => ({ ...list, importError }))
+  }
+
+  function setAutomaticImport(automaticImport: boolean) {
+    updateActiveList((list) => ({ ...list, automaticImport }))
+  }
+
+  function addList() {
+    if (lists.length >= MAX_PORTAL_LISTS) return
+    const id = nextListId.current++
+    setLists((current) => [...current, makePortalList(defaultPortalList(), id)])
+    setActiveId(id)
+  }
+
+  function deleteActiveList() {
+    if (lists.length <= 1) return
+    const index = lists.findIndex((list) => list.id === activeList.id)
+    const remaining = lists.filter((list) => list.id !== activeList.id)
+    setLists(remaining)
+    setActiveId(remaining[Math.max(0, index - 1)].id)
+    setDeleteListOpen(false)
+  }
 
   function updateRow(id: number, field: "tag" | "label", value: string) {
     setRows((current) => current.map((row) => row.id === id ? { ...row, [field]: value } : row))
@@ -136,130 +217,168 @@ export function PortalTagsDialog({ open, onOpenChange }: PortalTagsDialogProps) 
             </Dialog.Close>
           </div>
           <div className="space-y-5 overflow-y-auto p-4 sm:p-6">
-            {storedEntries.error && <p role="alert" className="text-sm text-destructive">{storedEntries.error}</p>}
-            <div className="flex flex-wrap items-center gap-4">
-              <div className="flex items-center gap-2">
-                <label htmlFor={colorId} className="text-sm font-medium">Sign color</label>
-                <select
-                  id={colorId}
-                  value={color}
-                  onChange={(event) => setColor(event.currentTarget.value)}
-                  className="h-8 border border-input bg-background px-2 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring/50"
-                >
-                  {customColor && <option value={color}>Custom #{color}</option>}
-                  {options.map((option) => <option key={option.hex} value={option.hex}>{option.name}</option>)}
-                </select>
-                <span aria-hidden="true" className="size-4 border border-foreground/30" style={{ backgroundColor: `#${color}` }} />
+            {storedLists.error && <p role="alert" className="text-sm text-destructive">{storedLists.error}</p>}
+            <Tabs.Root value={activeList.id} onValueChange={(value) => {
+              if (typeof value === "number" && lists.some((list) => list.id === value)) setActiveId(value)
+            }}>
+              <div className="flex flex-wrap items-center gap-2">
+                <Tabs.List aria-label="Portal tag lists" className="flex flex-wrap gap-1">
+                  {lists.map((list, index) => (
+                    <Tabs.Tab key={list.id} value={list.id} className="h-9 border border-border px-3 text-sm font-medium outline-none hover:bg-muted focus-visible:ring-1 focus-visible:ring-ring aria-selected:bg-primary aria-selected:text-primary-foreground">
+                      List {index + 1}
+                    </Tabs.Tab>
+                  ))}
+                </Tabs.List>
+                <Button type="button" variant="outline" size="icon" aria-label="Add list" title="Add list" disabled={lists.length >= MAX_PORTAL_LISTS} onClick={addList}><Plus aria-hidden="true" /></Button>
+                <Button type="button" variant="outline" size="icon" aria-label={`Remove list ${activeNumber}`} title="Remove active list" disabled={lists.length <= 1} onClick={() => setDeleteListOpen(true)}><X aria-hidden="true" /></Button>
               </div>
-              <SizePicker selectedSize={size} onSelectedSizeChange={setSize} />
-              <span className="text-xs text-muted-foreground">Size 2 recommended to fit more text.</span>
-              <label className="flex items-center gap-2 text-sm font-medium">
-                <input type="checkbox" checked={extraSpacing} onChange={(event) => {
-                  setExtraSpacing(event.currentTarget.checked)
-                  setImportError("")
-                }} className="size-4 accent-teal-700" />
-                Extra spacing newlines
-              </label>
-            </div>
-
-            <section aria-label="Portal tag entries" className="space-y-2">
-              {rows.map((row, index) => (
-                <div key={row.id} className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
-                  <label className="flex h-9 min-w-40 flex-1 items-stretch border border-input focus-within:border-ring focus-within:ring-1 focus-within:ring-ring/50">
-                    <span className="flex shrink-0 items-center border-r border-input bg-muted px-2 text-xs text-muted-foreground">Portal tag {index + 1}</span>
-                    <Input value={row.tag} onChange={(event) => updateRow(row.id, "tag", event.currentTarget.value)} placeholder="draven" className="h-full border-0 normal-case focus-visible:ring-0" />
-                  </label>
-                  <label className="flex h-9 min-w-36 flex-1 items-stretch border border-input focus-within:border-ring focus-within:ring-1 focus-within:ring-ring/50">
-                    <span className="flex shrink-0 items-center border-r border-input bg-muted px-2 text-xs text-muted-foreground">Label {index + 1}</span>
-                    <Input value={row.label} onChange={(event) => updateRow(row.id, "label", event.currentTarget.value)} placeholder="silver" className="h-full border-0 normal-case focus-visible:ring-0" />
-                  </label>
-                  <div className="flex">
-                    <Button type="button" variant="ghost" size="icon" aria-label={`Move row ${index + 1} up`} disabled={index === 0} onClick={() => moveRow(index, -1)}><ArrowUp aria-hidden="true" /></Button>
-                    <Button type="button" variant="ghost" size="icon" aria-label={`Move row ${index + 1} down`} disabled={index === rows.length - 1} onClick={() => moveRow(index, 1)}><ArrowDown aria-hidden="true" /></Button>
-                    <Button type="button" variant="ghost" size="icon" aria-label={`Remove row ${index + 1}`} onClick={() => setRows((current) => current.filter((item) => item.id !== row.id))}><Trash2 aria-hidden="true" /></Button>
-                  </div>
-                </div>
-              ))}
-              <div className="flex gap-2">
-                <Button type="button" size="lg" className="h-11 min-w-0 flex-1 bg-teal-700 text-sm text-white hover:bg-teal-800" onClick={() => {
-                  const id = nextId.current++
-                  setRows((current) => [...current, { id, tag: "", label: "" }])
-                }}>
-                  <Plus aria-hidden="true" /> Add entry
-                </Button>
-                <Button type="button" size="lg" className="h-11 min-w-0 flex-1 text-sm" disabled={!output} onClick={handleCopy}>
-                  <Copy aria-hidden="true" /> Copy sign text
-                </Button>
-              </div>
-              <p className="text-sm text-muted-foreground">
-                Need a starting point?{" "}
-                <Button type="button" variant="link" className="h-auto p-0 text-sm font-bold" onClick={() => setCommonEntriesOpen(true)}>
-                  Use common entries
-                </Button>
-              </p>
-              <p className="text-xs text-muted-foreground">Blank rows are ignored. Tags cannot contain colons; rows cannot contain formatting tags or line breaks.</p>
-              {!output && rows.some((row) => row.tag.trim() || row.label.trim()) && <p role="status" className="text-sm text-destructive">Check that each entry has a tag and contains no unsupported formatting or line breaks.</p>}
-            </section>
-
-            <details className="group border border-border">
-              <summary className="flex cursor-pointer list-none items-center justify-between gap-2 p-3 text-sm font-medium focus-visible:outline focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
-                <span>Import existing sign text{automaticImport && " (automatic override on)"}</span>
-                <ChevronDown aria-hidden="true" className="size-4 shrink-0 transition-transform group-open:rotate-180" />
-              </summary>
-              <div className="space-y-2 border-t border-border p-3">
-                <label htmlFor={importId} className="sr-only">Import existing sign text</label>
-                <p className="text-xs text-muted-foreground">Set Extra spacing newlines to match the format of the text being imported.</p>
-                <Textarea id={importId} value={importText} onChange={(event) => {
-                  const text = event.currentTarget.value
-                  setImportText(text)
-                  if (automaticImport) handleImport(text, true)
-                  else setImportError("")
-                }} placeholder={"<color=#fff><size=4>draven: silver\\ndraven2: moder"} className="min-h-20 normal-case" aria-invalid={!!importError} aria-describedby={importError ? `${importId}-error` : undefined} />
-                {importError && <p id={`${importId}-error`} role="alert" className="text-sm text-destructive">{importError} Current entries were not changed.</p>}
-                <div className="flex flex-wrap gap-2">
-                  <Button type="button" variant="outline" onClick={() => handleImport(importText, false)}>Replace entries with imported text</Button>
-                  <Button type="button" variant={automaticImport ? "secondary" : "outline"} aria-pressed={automaticImport} onClick={() => {
-                    if (automaticImport) setAutomaticImport(false)
-                    else setConfirmAutomaticImport(true)
-                  }}>
-                    Automatic override: {automaticImport ? "On" : "Off"}
-                  </Button>
-                </div>
-                {automaticImport && <p className="text-xs text-muted-foreground">Valid changes to the import text immediately replace your saved entries. Invalid text leaves them unchanged.</p>}
-              </div>
-            </details>
-
-            <details className="group border border-border">
-              <summary className="flex cursor-pointer list-none items-center justify-between gap-2 p-3 text-sm font-medium focus-visible:outline focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
-                Code Preview &amp; Sign Preview
-                <ChevronDown aria-hidden="true" className="size-4 shrink-0 transition-transform group-open:rotate-180" />
-              </summary>
-              <div className="space-y-2 border-t border-border p-3">
-                <div className="grid gap-4 md:grid-cols-2">
-                  <div className="min-w-0 space-y-2">
-                    <label htmlFor={previewId} className="block text-sm font-medium">Code Preview</label>
-                    <Textarea id={previewId} readOnly value={output} placeholder="Add a valid portal tag to preview the copied text." className="min-h-40 font-mono normal-case" />
-                  </div>
-                  <div className="min-w-0 space-y-2">
-                    <h3 className="text-sm font-medium">Sign Preview</h3>
-                    <div className="min-h-40 overflow-auto border-8 border-[#4b2d1b] bg-[#99633b] p-3 text-center">
-                      {formatted ? (
-                        <div
-                          className="whitespace-pre-wrap break-words leading-tight normal-case"
-                          style={{ color: `#${color}`, fontSize: `${getPortalPreviewFontSize(size)}px` }}
-                        >
-                          {formatted.replace(/\\n/g, "\n")}
+              {lists.map((list) => (
+                <Tabs.Panel key={list.id} value={list.id}>
+                  {list.id === activeList.id && (
+                    <div className="space-y-5 pt-4">
+                      <div className="flex flex-wrap items-center gap-4">
+                        <div className="flex items-center gap-2">
+                          <label htmlFor={colorId} className="text-sm font-medium">Sign color</label>
+                          <select
+                            id={colorId}
+                            value={color}
+                            onChange={(event) => setColor(event.currentTarget.value)}
+                            className="h-8 border border-input bg-background px-2 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring/50"
+                          >
+                            {customColor && <option value={color}>Custom #{color}</option>}
+                            {options.map((option) => <option key={option.hex} value={option.hex}>{option.name}</option>)}
+                          </select>
+                          <span aria-hidden="true" className="size-4 border border-foreground/30" style={{ backgroundColor: `#${color}` }} />
                         </div>
-                      ) : (
-                        <span className="text-sm text-white">Add a valid portal tag to preview the sign.</span>
-                      )}
+                        <SizePicker selectedSize={size} onSelectedSizeChange={setSize} />
+                        <span className="text-xs text-muted-foreground">Size 2 recommended to fit more text.</span>
+                        <label className="flex items-center gap-2 text-sm font-medium">
+                          <input type="checkbox" checked={extraSpacing} onChange={(event) => {
+                            setExtraSpacing(event.currentTarget.checked)
+                            setImportError("")
+                          }} className="size-4 accent-teal-700" />
+                          Extra spacing newlines
+                        </label>
+                      </div>
+
+                      <section aria-label="Portal tag entries" className="space-y-2">
+                        {rows.map((row, index) => (
+                          <div key={row.id} className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
+                            <label className="flex h-9 min-w-40 flex-1 items-stretch border border-input focus-within:border-ring focus-within:ring-1 focus-within:ring-ring/50">
+                              <span className="flex shrink-0 items-center border-r border-input bg-muted px-2 text-xs text-muted-foreground">Portal tag {index + 1}</span>
+                              <Input value={row.tag} onChange={(event) => updateRow(row.id, "tag", event.currentTarget.value)} placeholder="draven" className="h-full border-0 normal-case focus-visible:ring-0" />
+                            </label>
+                            <label className="flex h-9 min-w-36 flex-1 items-stretch border border-input focus-within:border-ring focus-within:ring-1 focus-within:ring-ring/50">
+                              <span className="flex shrink-0 items-center border-r border-input bg-muted px-2 text-xs text-muted-foreground">Label {index + 1}</span>
+                              <Input value={row.label} onChange={(event) => updateRow(row.id, "label", event.currentTarget.value)} placeholder="silver" className="h-full border-0 normal-case focus-visible:ring-0" />
+                            </label>
+                            <div className="flex">
+                              <Button type="button" variant="ghost" size="icon" aria-label={`Move row ${index + 1} up`} disabled={index === 0} onClick={() => moveRow(index, -1)}><ArrowUp aria-hidden="true" /></Button>
+                              <Button type="button" variant="ghost" size="icon" aria-label={`Move row ${index + 1} down`} disabled={index === rows.length - 1} onClick={() => moveRow(index, 1)}><ArrowDown aria-hidden="true" /></Button>
+                              <Button type="button" variant="ghost" size="icon" aria-label={`Remove row ${index + 1}`} onClick={() => setRows((current) => current.filter((item) => item.id !== row.id))}><Trash2 aria-hidden="true" /></Button>
+                            </div>
+                          </div>
+                        ))}
+                        <div className="flex gap-2">
+                          <Button type="button" size="lg" className="h-11 min-w-0 flex-1 bg-teal-700 text-sm text-white hover:bg-teal-800" onClick={() => {
+                            const id = nextId.current++
+                            setRows((current) => [...current, { id, tag: "", label: "" }])
+                          }}>
+                            <Plus aria-hidden="true" /> Add entry
+                          </Button>
+                          <Button type="button" size="lg" className="h-11 min-w-0 flex-1 text-sm" disabled={!output} onClick={handleCopy}>
+                            <Copy aria-hidden="true" /> Copy sign text
+                          </Button>
+                        </div>
+                        <p className="text-sm text-muted-foreground">
+                          Need a starting point?{" "}
+                          <Button type="button" variant="link" className="h-auto p-0 text-sm font-bold" onClick={() => setCommonEntriesOpen(true)}>
+                            Use common entries
+                          </Button>
+                        </p>
+                        <p className="text-xs text-muted-foreground">Blank rows are ignored. Tags cannot contain colons; rows cannot contain formatting tags or line breaks.</p>
+                        {!output && rows.some((row) => row.tag.trim() || row.label.trim()) && <p role="status" className="text-sm text-destructive">Check that each entry has a tag and contains no unsupported formatting or line breaks.</p>}
+                      </section>
+
+                      <details className="group border border-border">
+                        <summary className="flex cursor-pointer list-none items-center justify-between gap-2 p-3 text-sm font-medium focus-visible:outline focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
+                          <span>Import existing sign text{automaticImport && " (automatic override on)"}</span>
+                          <ChevronDown aria-hidden="true" className="size-4 shrink-0 transition-transform group-open:rotate-180" />
+                        </summary>
+                        <div className="space-y-2 border-t border-border p-3">
+                          <label htmlFor={importId} className="sr-only">Import existing sign text</label>
+                          <p className="text-xs text-muted-foreground">Set Extra spacing newlines to match the format of the text being imported.</p>
+                          <Textarea id={importId} value={importText} onChange={(event) => {
+                            const text = event.currentTarget.value
+                            setImportText(text)
+                            if (automaticImport) handleImport(text, true)
+                            else setImportError("")
+                          }} placeholder={"<color=#fff><size=4>draven: silver\\ndraven2: moder"} className="min-h-20 normal-case" aria-invalid={!!importError} aria-describedby={importError ? `${importId}-error` : undefined} />
+                          {importError && <p id={`${importId}-error`} role="alert" className="text-sm text-destructive">{importError} Current entries were not changed.</p>}
+                          <div className="flex flex-wrap gap-2">
+                            <Button type="button" variant="outline" onClick={() => handleImport(importText, false)}>Replace entries with imported text</Button>
+                            <Button type="button" variant={automaticImport ? "secondary" : "outline"} aria-pressed={automaticImport} onClick={() => {
+                              if (automaticImport) setAutomaticImport(false)
+                              else setConfirmAutomaticImport(true)
+                            }}>
+                              Automatic override: {automaticImport ? "On" : "Off"}
+                            </Button>
+                          </div>
+                          {automaticImport && <p className="text-xs text-muted-foreground">Valid changes to the import text immediately replace your saved entries. Invalid text leaves them unchanged.</p>}
+                        </div>
+                      </details>
+
+                      <details className="group border border-border">
+                        <summary className="flex cursor-pointer list-none items-center justify-between gap-2 p-3 text-sm font-medium focus-visible:outline focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
+                          Code Preview &amp; Sign Preview
+                          <ChevronDown aria-hidden="true" className="size-4 shrink-0 transition-transform group-open:rotate-180" />
+                        </summary>
+                        <div className="space-y-2 border-t border-border p-3">
+                          <div className="grid gap-4 md:grid-cols-2">
+                            <div className="min-w-0 space-y-2">
+                              <label htmlFor={previewId} className="block text-sm font-medium">Code Preview</label>
+                              <Textarea id={previewId} readOnly value={output} placeholder="Add a valid portal tag to preview the copied text." className="min-h-40 font-mono normal-case" />
+                            </div>
+                            <div className="min-w-0 space-y-2">
+                              <h3 className="text-sm font-medium">Sign Preview</h3>
+                              <div className="min-h-40 overflow-auto border-8 border-[#4b2d1b] bg-[#99633b] p-3 text-center">
+                                {formatted ? (
+                                  <div
+                                    className="whitespace-pre-wrap break-words leading-tight normal-case"
+                                    style={{ color: `#${color}`, fontSize: `${getPortalPreviewFontSize(size)}px` }}
+                                  >
+                                    {formatted.replace(/\\n/g, "\n")}
+                                  </div>
+                                ) : (
+                                  <span className="text-sm text-white">Add a valid portal tag to preview the sign.</span>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                          <p className="text-xs text-muted-foreground">Sign preview is an approximation; the in-game appearance may differ.</p>
+                        </div>
+                      </details>
                     </div>
-                  </div>
-                </div>
-                <p className="text-xs text-muted-foreground">Sign preview is an approximation; the in-game appearance may differ.</p>
-              </div>
-            </details>
+                  )}
+                </Tabs.Panel>
+              ))}
+            </Tabs.Root>
           </div>
+          <Dialog.Root open={deleteListOpen} onOpenChange={setDeleteListOpen}>
+            <Dialog.Portal>
+              <Dialog.Backdrop className="fixed inset-0 z-[70] bg-black/60" />
+              <Dialog.Popup className="fixed top-1/2 left-1/2 z-[80] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 space-y-4 border border-border bg-background p-5 text-foreground normal-case shadow-xl outline-none">
+                <Dialog.Title className="text-lg font-semibold">Remove list {activeNumber}?</Dialog.Title>
+                <Dialog.Description className="text-sm text-muted-foreground">
+                  This permanently removes this list and its saved entries and settings.
+                </Dialog.Description>
+                <div className="flex flex-wrap justify-end gap-2">
+                  <Dialog.Close render={<Button type="button" variant="outline" />}>Cancel</Dialog.Close>
+                  <Button type="button" variant="destructive" onClick={deleteActiveList}>Remove list</Button>
+                </div>
+              </Dialog.Popup>
+            </Dialog.Portal>
+          </Dialog.Root>
           <Dialog.Root open={commonEntriesOpen} onOpenChange={setCommonEntriesOpen}>
             <Dialog.Portal>
               <Dialog.Backdrop className="fixed inset-0 z-[70] bg-black/60" />
